@@ -70,9 +70,17 @@ namespace ProbablyLegal
         private void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("司法部训练柜台 · 独立演练账本");
+            GUILayout.Label("司法部 · 原版案卷与独立演练");
             if (GUILayout.Button("收起  F7", GUILayout.Width(90))) ToggleWindow();
             GUILayout.EndHorizontal();
+            var bridge = GetComponent<JudicialBridge>();
+            if (bridge != null) {
+                GUILayout.Label("原版案卷：" + bridge.State.dossiers.Count + " · " + bridge.ProtectionStatus());
+                if (GUILayout.Button("登记当前原版顾客")) notice = bridge.Observe();
+                if (GUILayout.Button("登记法律援助申请")) notice = bridge.RequestAid();
+                if (bridge.Current != null) GUILayout.Label("当前案卷：" + bridge.Current.subject + " · " + bridge.Current.summary);
+                if (current == null && !string.IsNullOrEmpty(notice)) GUILayout.Label(notice);
+            }
             if (current == null)
             {
                 GUILayout.Label("接待一位出手旧泵的顾客，核对来历，再决定买下、举报或替他辩护。");
@@ -170,6 +178,7 @@ namespace ProbablyLegal
                 if (next && !active) pendingArticle = article.Id;
                 else if (!next && active) selected.Remove(article.Id);
                 GUILayout.Label(article.Text);
+                var bridge = GetComponent<JudicialBridge>(); if (bridge != null && bridge.Current != null) GUILayout.Label("原版案卷判定：" + bridge.EvaluateCurrent(article.Id));
             }
             if (!string.IsNullOrEmpty(pendingArticle)) { GUILayout.Label("选择 " + pendingArticle + " 的操作"); GUILayout.BeginHorizontal(); if (GUILayout.Button(defenseMode ? "指出" : "询问")) { if (defenseMode) { if (!selected.Contains(pendingArticle)) selected.Add(pendingArticle); } else notice = current.Inquiry(pendingArticle); pendingArticle = null; } if (pendingArticle != null && GUILayout.Button(defenseMode ? "狡辩" : "确认")) { if (defenseMode) notice = current.Bluff(pendingArticle); else if (!selected.Contains(pendingArticle)) selected.Add(pendingArticle); pendingArticle = null; } GUILayout.EndHorizontal(); }
             GUILayout.Label("已引用　" + string.Join("、", selected.ToArray()));
@@ -191,6 +200,8 @@ namespace ProbablyLegal
         }
     }
 }
+
+
 
 
 

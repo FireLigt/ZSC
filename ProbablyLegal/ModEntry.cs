@@ -17,6 +17,7 @@ namespace ProbablyLegal
             if (counter != null) return;
             counter = new GameObject("ProbablyLegal.Counter");
             Object.DontDestroyOnLoad(counter);
+            counter.AddComponent<JudicialBridge>();
             counter.AddComponent<CounterUI>();
             log.Log("Legal counter enabled.");
         }
@@ -28,3 +29,4 @@ namespace ProbablyLegal
         }
     }
 }
+
