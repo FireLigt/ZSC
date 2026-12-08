@@ -9,6 +9,13 @@ namespace ProbablyLegal
         private readonly int variant;
         private readonly bool officer;
         private bool inspected, asked, confessed, verified, held, purchased, resold;
+        public bool PlayerOffense { get; private set; }
+        public bool CustomerCharged { get { return variant == 1 || variant == 2; } }
+        public bool DefenseMode { get { return Investigated || CustomerCharged; } }
+        private readonly CameraLedger camera;
+        public int CameraCapacity { get { return camera.Capacity; } }
+        public int Components { get { return camera.Components; } }
+        private readonly Random aidRandom = new Random(); private int aidMask;
         private bool knewAtPurchase, sessionUseful, settled, defenseSettled, recordedPaper;
         public bool Recording { get; private set; }
         public bool Closed { get; private set; }
@@ -19,16 +26,17 @@ namespace ProbablyLegal
         public bool Held { get { return held; } }
         public int Credits { get; private set; }
         public int Reputation { get; private set; }
-        public float Battery { get; private set; }
+        public float Battery { get { return camera.Battery; } }
         public List<string> Journal { get; private set; }
 
-        public PumpCase(int variant, bool officer = false)
+        public PumpCase(int variant, bool officer = false) : this(variant, officer, new CameraLedger()) {}
+        public PumpCase(int variant, bool officer, CameraLedger camera)
         {
             if (variant < 0 || variant > 2) throw new ArgumentOutOfRangeException("variant");
             this.variant = variant;
             this.officer = officer;
             Credits = 200;
-            Battery = 12;
+            this.camera = camera ?? throw new ArgumentNullException("camera");
             Journal = new List<string>();
             Log(officer ? "警员把旧泵放上柜台：「仓库清出来的，给个价吧。」" :
                 "冰矿工把旧泵放上柜台：「换班时拆下来的，按废料算。」");
@@ -43,9 +51,7 @@ namespace ProbablyLegal
 
         public void Tick(float seconds)
         {
-            if (!Recording || seconds <= 0 || float.IsNaN(seconds) || float.IsInfinity(seconds)) return;
-            Battery = Math.Max(0, Battery - seconds / 10f);
-            if (Battery <= 0) StopCamera("电量耗尽");
+            // Power is charged at activation, never per second.
         }
 
         private string StopCamera(string reason)
@@ -54,7 +60,7 @@ namespace ProbablyLegal
             if (sessionUseful) return Log(reason + "。有效片段已上传，待按法条审理。");
             Credits -= 30;
             Reputation -= 2;
-            return Log(reason + "。空录罚款30，法律部声望−2。");
+            return Log(reason + "。空录罚款30，司法部声望−2。");
         }
 
         private void Leave()
@@ -66,6 +72,9 @@ namespace ProbablyLegal
 
         public string Act(string action)
         {
+            if (action == "upload") { int n = camera.SubmitBatch(); return Log("已提交 " + n + " 名顾客的录像。"); }
+            if (action == "upgrade") { if (Components < 1 || Recording) return Log("升级需要元件且摄像头必须关闭。"); camera.Upgrade(); return Log("录像提交容量提升至 " + CameraCapacity); }
+            if (action == "audit" && PlayerOffense && !defenseSettled) { Investigated = true; return Log("交易记录引发事后调查。"); }
             if (action == "verdict") return ResolveLiability();
             if (action == "advance" && held)
             {
@@ -80,6 +89,7 @@ namespace ProbablyLegal
                 if (Investigated || Seized) return Log("涉案旧泵已冻结，不能转售。");
                 if (!purchased || resold) return Log("没有可转售的旧泵。");
                 resold = true;
+                if (variant == 2 && (confessed || verified)) PlayerOffense = true;
                 int price = variant == 2 ? 105 : (verified || (inspected && variant == 0) ? 155 : 80);
                 Credits += price;
                 return Log("旧泵已转售，收入 " + price + "。");
@@ -89,7 +99,8 @@ namespace ProbablyLegal
             {
                 case "camera":
                     if (Recording) return StopCamera("手动关机");
-                    if (Battery <= 0) return Log("摄像头电量耗尽。");
+                    if (Battery < 20) return Log("摄像头电量耗尽。");
+                    camera.Start();
                     sessionUseful = false;
                     Recording = true;
                     return Log("摄像头开启，实时上传。");
@@ -97,6 +108,7 @@ namespace ProbablyLegal
                     inspected = true;
                     if (variant == 2 && Recording && !recordedPaper)
                     {
+                        if (!camera.Capture(this)) return Log("录像容量已满，请先提交或升级。");
                         recordedPaper = true;
                         sessionUseful = true;
                         Log("录像记录了顾客用71号处置单为17号旧泵报价。可向登记方核验。");
@@ -104,6 +116,10 @@ namespace ProbablyLegal
                     return Log(variant == 0 ? "泵身17号；许可单17号，准予出售。" :
                         variant == 1 ? "泵身17号；顾客只有交接条，未附出售许可。" :
                         "泵身17号，处置单却写着71号。");
+                case "aid":
+                    if (!CustomerCharged) return Log("该顾客未寻求法律援助。");
+                    string[] prompts = { "你还有什么隐瞒的吗？", "还有什么要补充的吗？", "请从实招来，否则我无法准确给予援助。" };
+                    if (aidMask == 7) aidMask = 0; int pick; do { pick = aidRandom.Next(3); } while ((aidMask & (1 << pick)) != 0); aidMask |= 1 << pick; return Log(prompts[pick] + (variant == 1 ? "——许可证需要次日核验。" : "——我还没有提供完整的来源信息。"));
                 case "ask":
                     asked = true;
                     return Log(variant == 1 ? "「处置单留在更衣柜了，交接条还在。」" : "「上头知道，这泵还能值几个钱。」");
@@ -113,6 +129,7 @@ namespace ProbablyLegal
                     confessed = true;
                     if (Recording && !Uploaded)
                     {
+                        if (!camera.Capture(this)) return Log("录像容量已满，供词未进入录像缓存。");
                         Uploaded = true;
                         sessionUseful = true;
                         return Log("「17号是我偷拿的。我借了71号的单子充数。」首次供述已上传。");
@@ -132,6 +149,7 @@ namespace ProbablyLegal
                     knewAtPurchase = variant == 2 && (confessed || verified);
                     purchased = true;
                     Credits -= 60;
+                    PlayerOffense = knewAtPurchase;
                     if (Recording && knewAtPurchase)
                     {
                         sessionUseful = true;
@@ -158,6 +176,8 @@ namespace ProbablyLegal
             return Log("购入前已知来源，L05不适用。裁定罚款150，声望−4，扣押涉案旧泵。");
         }
 
+        public string Inquiry(string law) { if (Closed || Held) return Log("顾客当前不可质询。"); return Log("你询问顾客是否了解 " + law + "。" + (officer ? "对方声称熟悉执法规定。" : "对方的回答不能单独作为定罪证据。")); }
+        public string Bluff(string law) { if (!DefenseMode) return Log("暂无辩护案件。"); if (officer || Investigated || variant == 2) return Log("对方要求出示证据，狡辩未成功。"); return Log("对方暂缓处理；仍须核验许可。"); }
         public string Submit(bool defense, params string[] laws)
         {
             var selected = new HashSet<string>(laws ?? new string[0], StringComparer.Ordinal);
@@ -167,11 +187,11 @@ namespace ProbablyLegal
                 if (defenseSettled) return Log("该项辩护已结案。");
                 if (Investigated)
                 {
-                    if (!selected.Contains("G09") && !selected.Contains("L05"))
+                    if (!selected.Contains("G09") && !selected.Contains("G02") && !selected.Contains("L05"))
                         return Log("本次自辩未指出与知情收赃有关的依据。");
                     return ResolveLiability();
                 }
-                if (variant != 2 && (verified || (variant == 0 && inspected)) &&
+                if (CustomerCharged && variant != 2 && (verified || (variant == 0 && inspected)) &&
                     selected.Contains(officer ? "G08" : "W04"))
                 {
                     defenseSettled = true;
@@ -191,12 +211,16 @@ namespace ProbablyLegal
             }
             if (supported.Count == 0) return Log("未采纳。请核对适用身份、物品登记和已上传的供述。");
             settled = true;
+            if (PlayerOffense && !defenseSettled) Investigated = true;
             int mult = officer ? 2 : 1;
             Credits += 150 * mult;
             Reputation += 4 * mult;
             Leave();
             return Log("采纳 " + string.Join("、", supported.ToArray()) + "。同一案件结算一次：+" +
-                (150 * mult) + "信用点，+" + (4 * mult) + "法律部声望。");
+                (150 * mult) + "信用点，+" + (4 * mult) + "司法部声望。");
         }
     }
 }
+
+
+

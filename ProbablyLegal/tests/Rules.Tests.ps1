@@ -1,5 +1,5 @@
 $ErrorActionPreference = "Stop"
-Add-Type -TypeDefinition (Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot '../Rules.cs'))
+Add-Type -Path @((Join-Path $PSScriptRoot "../Rules.cs"), (Join-Path $PSScriptRoot "../CameraLedger.cs"))
 function Assert-Rule($ok, $label) {
     if (-not $ok) { throw "FAIL: $label" }
     Write-Output "PASS: $label"
@@ -20,7 +20,7 @@ Assert-Rule $delay.Closed 'permit clears charge'
 $case = [ProbablyLegal.PumpCase]::new(2)
 $null = $case.Act('camera')
 $case.Tick(130)
-Assert-Rule (-not $case.Recording -and $case.Battery -eq 0 -and $case.Credits -eq 170) 'power loss settles empty session'
+Assert-Rule ($case.Recording -and $case.Battery -eq 80 -and $case.Credits -eq 200) "activation charges 20, no time drain"; $null = $case.Act("camera")
 $case.Tick(300)
 Assert-Rule ($case.Credits -eq 170) 'empty fee charged once'
 $case = [ProbablyLegal.PumpCase]::new(2)
@@ -54,3 +54,19 @@ $null = $case.Submit($false, @('G10'))
 Assert-Rule ($case.Credits -eq 200) 'multiplier alone cannot convict'
 $null = $case.Submit($false, @('G08'))
 Assert-Rule ($case.Credits -eq 500 -and $case.Reputation -eq 8) 'officer double bounty'
+
+$camera = [ProbablyLegal.CameraLedger]::new()
+Assert-Rule ($camera.Start() -and $camera.Battery -eq 80) 'shared camera start'
+$a=[ProbablyLegal.PumpCase]::new(2,$false,$camera)
+$b=[ProbablyLegal.PumpCase]::new(2,$false,$camera)
+Assert-Rule ($camera.Capture($a) -and $camera.Capture($a) -and -not $camera.Capture($b)) 'unique customer capacity'
+Assert-Rule ($camera.Upgrade() -and $camera.Capture($b) -and $camera.Pending -eq 2) 'component upgrades actual capacity'
+Assert-Rule ($camera.SubmitBatch() -eq 2 -and $camera.Pending -eq 0) 'batch submission clears slots'
+$a=[ProbablyLegal.PumpCase]::new(2)
+$null=$a.Act('verify'); $null=$a.Act('buy')
+Assert-Rule ($a.PlayerOffense -and -not $a.Investigated) 'off-camera knowingly buying is offense without immediate proof'
+$null=$a.Act('audit')
+Assert-Rule $a.Investigated 'later audit can discover offense'
+$a=[ProbablyLegal.PumpCase]::new(0)
+$null=$a.Act('inspect'); $null=$a.Submit($true,@('W04'))
+Assert-Rule (-not $a.Closed) 'no defense settlement without a charge'

@@ -6,8 +6,9 @@ namespace ProbablyLegal
 {
     public sealed class CounterUI : MonoBehaviour
     {
-        private PumpCase current;
+        private PumpCase current; private CameraLedger camera = new CameraLedger();
         private bool visible;
+        private string pendingArticle; private bool defenseMode;
         private int tab;
         private int book;
         private int windowId;
@@ -29,11 +30,11 @@ namespace ProbablyLegal
             {
                 visible = false;
                 current = null;
-                caseNumber = 0;
+                caseNumber = 0; camera = new CameraLedger();
                 return;
             }
             if (Input.GetKeyDown(KeyCode.F7)) ToggleWindow();
-            if (current != null && (!visible || tab != 1))
+            if (current != null)
             {
                 bool wasRecording = current.Recording;
                 current.Tick(Time.deltaTime);
@@ -55,7 +56,7 @@ namespace ProbablyLegal
             if (SceneManager.GetActiveScene().name != "InventoryScene") return;
             if (!visible)
             {
-                string text = current != null && current.Recording ? "● 上传中 · F7" : "法律部 · F7";
+                string text = current != null && current.Recording ? "● 上传中 · F7" : "司法部 · F7";
                 if (GUI.Button(new Rect(8, Screen.height - 44, 112, 36), text)) ToggleWindow();
                 return;
             }
@@ -69,7 +70,7 @@ namespace ProbablyLegal
         private void DrawWindow(int id)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label("法律部训练柜台 · 独立演练账本");
+            GUILayout.Label("司法部训练柜台 · 独立演练账本");
             if (GUILayout.Button("收起  F7", GUILayout.Width(90))) ToggleWindow();
             GUILayout.EndHorizontal();
             if (current == null)
@@ -80,9 +81,11 @@ namespace ProbablyLegal
             }
             else
             {
-                GUILayout.Label(string.Format("第 {0} 案   信用点 {1}   法律部声望 {2}   电量 {3:0.0}",
+                GUILayout.Label(string.Format("第 {0} 案   信用点 {1}   司法部声望 {2}   电量 {3:0.0}",
                     caseNumber, current.Credits, current.Reputation, current.Battery));
-                GUILayout.Label(current.Recording ? "● 正在上传至法律部" : "○ 摄像头关闭");
+                GUILayout.Label("录像容量 " + camera.Pending + "/" + current.CameraCapacity + " · 电子元件 " + current.Components); if (!current.Recording && camera.Pending > 0 && GUILayout.Button("提交录像批次")) notice = current.Act("upload");
+                if (!current.Recording && GUILayout.Button("消耗普通电子元件升级摄像头")) notice = current.Act("upgrade");
+                GUILayout.Label(current.Recording ? "● 正在上传至司法部" : "○ 摄像头关闭");
                 int nextTab = GUILayout.Toolbar(tab, Tabs);
                 if (tab != nextTab)
                 {
@@ -101,9 +104,9 @@ namespace ProbablyLegal
 
         private void NewCase(bool officer)
         {
-            current = new PumpCase(officer ? 2 : Random.Range(0, 3), officer);
+            current = new PumpCase(Random.Range(0, 3), officer, camera);
             caseNumber++;
-            selected.Clear();
+            selected.Clear(); pendingArticle = null; defenseMode = false;
             tab = 0;
             book = 0;
             scroll = Vector2.zero;
@@ -123,6 +126,7 @@ namespace ProbablyLegal
             {
                 ActionButton("核对处置单与泵身编号", "inspect");
                 ActionButton("询问来源", "ask");
+                if (current.CustomerCharged) ActionButton("法律援助：补充询问", "aid");
                 ActionButton("追问处置权限", "press");
                 ActionButton("查询矿场记录", "verify");
                 GUILayout.BeginHorizontal();
@@ -138,7 +142,7 @@ namespace ProbablyLegal
                     GUILayout.Label("你已因知情收购受到调查。可翻开法典提交自辩，或接受裁定。");
                     ActionButton("接受裁定", "verdict");
                 }
-                else if (current.Purchased && !current.Seized) ActionButton("转售旧泵", "sell");
+                else if (current.Purchased && !current.Seized) { ActionButton("转售旧泵", "sell"); if (current.PlayerOffense) ActionButton("模拟事后审计", "audit"); }
                 GUILayout.Label("翻开法典可继续处理本案。开新演练会重置训练账本。");
                 bool enabled = GUI.enabled;
                 GUI.enabled = enabled && !current.Recording && !current.Investigated;
@@ -155,24 +159,26 @@ namespace ProbablyLegal
 
         private void DrawCodex()
         {
-            GUILayout.Label("点选法条可跨书引用，再点一次取消。翻书期间暂停演练计时。");
+            bool nextMode = GUILayout.Toggle(defenseMode, "辩护 / 自辩模式"); if (nextMode != defenseMode) { selected.Clear(); pendingArticle = null; defenseMode = nextMode; }
+            GUILayout.Label("点选法条可跨书引用，再点一次取消。每次开启摄像头消耗20点电量，与时长无关。");
             book = GUILayout.SelectionGrid(book, Codex.Books, 3);
             foreach (Article article in Codex.Articles)
             {
                 if (article.Book != Codex.Books[book]) continue;
                 bool active = selected.Contains(article.Id);
                 bool next = GUILayout.Toggle(active, article.Id + "　" + article.Title);
-                if (next && !active) selected.Add(article.Id);
+                if (next && !active) pendingArticle = article.Id;
                 else if (!next && active) selected.Remove(article.Id);
                 GUILayout.Label(article.Text);
             }
+            if (!string.IsNullOrEmpty(pendingArticle)) { GUILayout.Label("选择 " + pendingArticle + " 的操作"); GUILayout.BeginHorizontal(); if (GUILayout.Button(defenseMode ? "指出" : "询问")) { if (defenseMode) { if (!selected.Contains(pendingArticle)) selected.Add(pendingArticle); } else notice = current.Inquiry(pendingArticle); pendingArticle = null; } if (pendingArticle != null && GUILayout.Button(defenseMode ? "狡辩" : "确认")) { if (defenseMode) notice = current.Bluff(pendingArticle); else if (!selected.Contains(pendingArticle)) selected.Add(pendingArticle); pendingArticle = null; } GUILayout.EndHorizontal(); }
             GUILayout.Label("已引用　" + string.Join("、", selected.ToArray()));
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && selected.Count > 0;
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("提交指控")) notice = current.Submit(false, selected.ToArray());
-            if (GUILayout.Button("提交辩护")) notice = current.Submit(true, selected.ToArray());
-            if (GUILayout.Button("清空")) selected.Clear();
+            if (!defenseMode && GUILayout.Button("提交指控")) notice = current.Submit(false, selected.ToArray());
+            if (defenseMode && GUILayout.Button("提交辩护")) notice = current.Submit(true, selected.ToArray());
+            if (GUILayout.Button("清空")) { selected.Clear(); pendingArticle = null; }
             GUILayout.EndHorizontal();
             GUI.enabled = enabled;
         }
@@ -185,3 +191,7 @@ namespace ProbablyLegal
         }
     }
 }
+
+
+
+

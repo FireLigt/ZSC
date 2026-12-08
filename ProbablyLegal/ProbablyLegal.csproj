@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <AssemblyName>ProbablyLegal</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <LangVersion>latest</LangVersion>
     <GameDir Condition="'$(GameDir)' == ''">$(MSBuildProgramFiles32)\Steam\steamapps\common\Probably Stolen</GameDir>
     <GameManaged>$(GameDir)\Probably Stolen_Data\Managed</GameManaged>
@@ -20,3 +20,4 @@
     <Error Text="Game assemblies missing. Pass -p:GameDir=&quot;path to Probably Stolen&quot;." />
   </Target>
 </Project>
+
