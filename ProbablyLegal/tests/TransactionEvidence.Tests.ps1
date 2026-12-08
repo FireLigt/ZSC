@@ -1,0 +1,19 @@
+$ErrorActionPreference='Stop'
+Add-Type -Path (Join-Path $PSScriptRoot '../TransactionEvidence.cs')
+function Assert($ok,$label){if(!$ok){throw "FAIL $label"};"PASS $label"}
+$c=[ProbablyLegal.JudicialCamera]::new()
+Assert ($c.Start() -and $c.battery -eq 80 -and -not $c.Start()) 'start fixed cost, no double start'
+Assert ($c.Capture('a','trade1',$true) -and $c.Capture('a','trade2',$true)) 'same visit one clip'
+Assert (-not $c.Capture('b','trade3',$true) -and $c.useful) 'full camera still recognizes player offense'
+Assert (-not $c.Stop()) 'useful session not fined'
+$archive=[Collections.Generic.List[ProbablyLegal.RecordingEvidence]]::new()
+Assert ($c.Submit($archive) -eq 1 -and $archive[0].tradeIds.Count -eq 2 -and $archive[0].submitted) 'archive keeps evidence'
+Assert ($c.Upgrade() -and $c.capacity -eq 2) 'camera capacity property'
+$null=$c.Start()
+Assert ($c.Stop() -and -not $c.Stop()) 'empty session penalized once'
+$t=[ProbablyLegal.TradeEvidence]::new();$t.stolen=$true
+Assert ($t.G02 -eq 'Unknown') 'stolen does not prove knowledge'
+$t.knownBefore=$true
+Assert ($t.G02 -eq 'Established') 'recorded prior knowledge establishes G02'
+$t.stolen=$false
+Assert ($t.G02 -eq 'NotEstablished') 'legitimate goods excluded'
