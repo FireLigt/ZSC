@@ -1,0 +1,187 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace ProbablyLegal
+{
+    public sealed class CounterUI : MonoBehaviour
+    {
+        private PumpCase current;
+        private bool visible;
+        private int tab;
+        private int book;
+        private int windowId;
+        private int caseNumber;
+        private Vector2 scroll;
+        private Rect window;
+        private string notice = "";
+        private readonly List<string> selected = new List<string>();
+        private static readonly string[] Tabs = { "柜台", "法典", "案卷" };
+
+        private void Awake()
+        {
+            windowId = GetInstanceID();
+        }
+
+        private void Update()
+        {
+            if (SceneManager.GetActiveScene().name != "InventoryScene")
+            {
+                visible = false;
+                current = null;
+                caseNumber = 0;
+                return;
+            }
+            if (Input.GetKeyDown(KeyCode.F7)) ToggleWindow();
+            if (current != null && (!visible || tab != 1))
+            {
+                bool wasRecording = current.Recording;
+                current.Tick(Time.deltaTime);
+                if (wasRecording && !current.Recording) notice = "电量耗尽，监察会话已结束。";
+            }
+        }
+
+        private void ToggleWindow()
+        {
+            visible = !visible;
+            if (!visible) return;
+            float width = Mathf.Min(610f, Screen.width - 16f);
+            float height = Mathf.Min(690f, Screen.height - 16f);
+            window = new Rect((Screen.width - width) / 2f, (Screen.height - height) / 2f, width, height);
+        }
+
+        private void OnGUI()
+        {
+            if (SceneManager.GetActiveScene().name != "InventoryScene") return;
+            if (!visible)
+            {
+                string text = current != null && current.Recording ? "● 上传中 · F7" : "法律部 · F7";
+                if (GUI.Button(new Rect(8, Screen.height - 44, 112, 36), text)) ToggleWindow();
+                return;
+            }
+            window.width = Mathf.Min(610f, Screen.width - 16f);
+            window.height = Mathf.Min(690f, Screen.height - 16f);
+            window.x = Mathf.Clamp(window.x, 0, Screen.width - window.width);
+            window.y = Mathf.Clamp(window.y, 0, Screen.height - window.height);
+            window = GUILayout.Window(windowId, window, DrawWindow, "深空当铺 · 可能是法律");
+        }
+
+        private void DrawWindow(int id)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("法律部训练柜台 · 独立演练账本");
+            if (GUILayout.Button("收起  F7", GUILayout.Width(90))) ToggleWindow();
+            GUILayout.EndHorizontal();
+            if (current == null)
+            {
+                GUILayout.Label("接待一位出手旧泵的顾客，核对来历，再决定买下、举报或替他辩护。");
+                if (GUILayout.Button("接待冰矿工")) NewCase(false);
+                if (GUILayout.Button("接待治安部人员")) NewCase(true);
+            }
+            else
+            {
+                GUILayout.Label(string.Format("第 {0} 案   信用点 {1}   法律部声望 {2}   电量 {3:0.0}",
+                    caseNumber, current.Credits, current.Reputation, current.Battery));
+                GUILayout.Label(current.Recording ? "● 正在上传至法律部" : "○ 摄像头关闭");
+                int nextTab = GUILayout.Toolbar(tab, Tabs);
+                if (tab != nextTab)
+                {
+                    tab = nextTab;
+                    scroll = Vector2.zero;
+                }
+                scroll = GUILayout.BeginScrollView(scroll);
+                if (tab == 0) DrawCounter();
+                else if (tab == 1) DrawCodex();
+                else DrawJournal();
+                GUILayout.EndScrollView();
+                GUILayout.Box(notice, GUILayout.ExpandWidth(true));
+            }
+            GUI.DragWindow(new Rect(0, 0, window.width, 22));
+        }
+
+        private void NewCase(bool officer)
+        {
+            current = new PumpCase(officer ? 2 : Random.Range(0, 3), officer);
+            caseNumber++;
+            selected.Clear();
+            tab = 0;
+            book = 0;
+            scroll = Vector2.zero;
+            notice = officer ? "一名治安部人员把旧泵放到柜台上，请你出价。" :
+                "冰矿工：“换班时拆下来的。老板，你按废料价收就行。”";
+        }
+
+        private void DrawCounter()
+        {
+            if (!current.Closed && !current.Held && GUILayout.Button(current.Recording ? "关闭摄像头并结算" : "开启摄像头"))
+                notice = current.Act("camera");
+            if (current.Held)
+            {
+                ActionButton("等待次日 · 核验暂存物", "advance");
+            }
+            else if (!current.Closed)
+            {
+                ActionButton("核对处置单与泵身编号", "inspect");
+                ActionButton("询问来源", "ask");
+                ActionButton("追问处置权限", "press");
+                ActionButton("查询矿场记录", "verify");
+                GUILayout.BeginHorizontal();
+                ActionButton("暂存待核", "hold");
+                ActionButton("付款收购", "buy");
+                ActionButton("拒绝交易", "refuse");
+                GUILayout.EndHorizontal();
+            }
+            else
+            {
+                if (current.Investigated)
+                {
+                    GUILayout.Label("你已因知情收购受到调查。可翻开法典提交自辩，或接受裁定。");
+                    ActionButton("接受裁定", "verdict");
+                }
+                else if (current.Purchased && !current.Seized) ActionButton("转售旧泵", "sell");
+                GUILayout.Label("翻开法典可继续处理本案。开新演练会重置训练账本。");
+                bool enabled = GUI.enabled;
+                GUI.enabled = enabled && !current.Recording && !current.Investigated;
+                if (GUILayout.Button("新演练 · 冰矿工")) NewCase(false);
+                if (GUILayout.Button("新演练 · 治安部人员")) NewCase(true);
+                GUI.enabled = enabled;
+            }
+        }
+
+        private void ActionButton(string label, string action)
+        {
+            if (GUILayout.Button(label)) notice = current.Act(action);
+        }
+
+        private void DrawCodex()
+        {
+            GUILayout.Label("点选法条可跨书引用，再点一次取消。翻书期间暂停演练计时。");
+            book = GUILayout.SelectionGrid(book, Codex.Books, 3);
+            foreach (Article article in Codex.Articles)
+            {
+                if (article.Book != Codex.Books[book]) continue;
+                bool active = selected.Contains(article.Id);
+                bool next = GUILayout.Toggle(active, article.Id + "　" + article.Title);
+                if (next && !active) selected.Add(article.Id);
+                else if (!next && active) selected.Remove(article.Id);
+                GUILayout.Label(article.Text);
+            }
+            GUILayout.Label("已引用　" + string.Join("、", selected.ToArray()));
+            bool enabled = GUI.enabled;
+            GUI.enabled = enabled && selected.Count > 0;
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("提交指控")) notice = current.Submit(false, selected.ToArray());
+            if (GUILayout.Button("提交辩护")) notice = current.Submit(true, selected.ToArray());
+            if (GUILayout.Button("清空")) selected.Clear();
+            GUILayout.EndHorizontal();
+            GUI.enabled = enabled;
+        }
+
+        private void DrawJournal()
+        {
+            GUILayout.Label("本次来访记录");
+            for (int index = current.Journal.Count - 1; index >= 0; index--)
+                GUILayout.Label(current.Journal[index]);
+        }
+    }
+}
