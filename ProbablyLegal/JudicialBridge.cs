@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ProbablyLegal {
     [Serializable] public sealed class Dossier {
         public string id, subject, faction, summary;
-        public int day; public QuestionRecord questions=new QuestionRecord(); public List<int> admittedItemIds=new List<int>();
+        public int day; public CustomerKnowledge knowledge; public QuestionRecord questions=new QuestionRecord(); public List<int> admittedItemIds=new List<int>();
         public bool wanted, reported, resolved, knowledgeChecked, knowledgeLow;
     }
     [Serializable] public sealed class JudicialState {
@@ -174,11 +174,20 @@ namespace ProbablyLegal {
         public bool OwnsBook(string book) {return state.ownedBooks.Contains(book); }
         public string BuyBook(string book) { if(string.IsNullOrEmpty(run) || Array.IndexOf(Codex.Books,book)<0 || OwnsBook(book))return LastMessage="法典不可重复购买。"; int price=book==Codex.Books[0]?100:150; if(!PlayerStore.Instance.HasCredit(price))return LastMessage="信用点不足。"; ModHelper.AddCredit(-price,false);state.ownedBooks.Add(book);Save();return LastMessage="已购买法典："+book; }
         private bool OwnsLaw(string law) { foreach(var a in Codex.Articles)if(a.Id==law)return OwnsBook(a.Book); return false; }
+        private void EnsureKnowledge() {
+            if(active==null || client==null)return;
+            if(active.knowledge==null){
+                string f=client.clientFaction;
+                string group=f==StoreClient.FACTION_UPPER?"upper":f==StoreClient.FACTION_LOWER?"lower":f==StoreClient.FACTION_SECURITY?"security":f==StoreClient.FACTION_CRIME?"crime":f==StoreClient.FACTION_MIDDLE?"resident":f==StoreClient.FACTION_TOURIST?"tourist":"other";
+                active.knowledge=CustomerKnowledge.Create(group,UnityEngine.Random.Range(-20,21),UnityEngine.Random.Range(-20,21),UnityEngine.Random.Range(-20,21),UnityEngine.Random.Range(-20,21));
+                active.knowledgeLow=!active.knowledge.KnowsLaw;active.knowledgeChecked=true;Save();
+            }
+        }
         public string QuestionOrigin(int approach) {
             if(client==null || !OwnsLaw("G02"))return LastMessage="需要当前顾客及通用法。";
             Observe(); if(active.questions==null)active.questions=new QuestionRecord();
-            if(!active.knowledgeChecked){active.knowledgeChecked=true;active.knowledgeLow=client.clientFaction!=StoreClient.FACTION_SECURITY && UnityEngine.Random.Range(0,100)<35;}
-            int result=QuestionRules.Ask(active.questions,approach,client.IsSellingStolen(),active.knowledgeLow,state.camera.recording,UnityEngine.Random.Range(0,100));
+            EnsureKnowledge();
+            int result=QuestionRules.Ask(active.questions,approach,client.IsSellingStolen() && active.knowledge.stolen>=50,active.knowledgeLow,state.camera.recording,UnityEngine.Random.Range(0,100));
             if(result<0)return LastMessage="本次来访已问过这类问题。";
             if(result==1){InspectOffer(); if(active.admittedItemIds==null)active.admittedItemIds=new List<int>(); if(EmporiumEntry.Instance!=null)foreach(var item in EmporiumEntry.Instance.GetAllNonOwnedItem())if(item!=null && StolenHelper.IsStolenItem(item) && !active.admittedItemIds.Contains(item.uniqueId))active.admittedItemIds.Add(item.uniqueId); active.summary="模组补充证词：顾客承认知悉赃物来源；尚未证明完成交易。";}
             Save();
@@ -189,7 +198,7 @@ namespace ProbablyLegal {
         public string NativeInquiry(string law) {
             if(client==null)return LastMessage="没有当前顾客。";
             var r=LegalEngine.Find(law); if(!OwnsLaw(law))return LastMessage="先购买相应法典。"; if(r==null)return LastMessage="无此法条。";
-            Observe(); if(!active.knowledgeChecked) { active.knowledgeChecked=true; active.knowledgeLow=client.clientFaction!=StoreClient.FACTION_SECURITY && UnityEngine.Random.Range(0,100)<35; Save(); } return LastMessage="询问 "+law+"，顾客（模组补充对话）："+(active.knowledgeLow?"我不太懂这条规定。":"我知道这条规定。")+"；法律知识不等于犯罪知情。";
+            Observe(); EnsureKnowledge(); return LastMessage="询问 "+law+"，顾客（模组补充对话）："+(active.knowledgeLow?"我不太懂这条规定。":"我知道这条规定。")+"；法律知识不等于犯罪知情。"+(law=="G02" || law=="G03" || law=="G04" ? (" 商品鉴别经验："+(active.knowledge.Expertise(law)>=70?"丰富":active.knowledge.Expertise(law)>=40?"一般":"有限")+"（不是违法证据）。"):"");
         }
         public string NativeSubmit(bool defense,string[] laws) {
             if(laws==null || laws.Length==0)return LastMessage="请引用法条。"; foreach(var law in laws)if(!OwnsLaw(law))return LastMessage="先购买相应法典。";

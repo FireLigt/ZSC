@@ -1,0 +1,2 @@
+# 0.3.10 Customer knowledge
+Law, stolen goods, contraband, and counterfeit expertise are independently generated per dossier. Upper baselines 80/30/30/25; lower 30/80/75/80, independent variation +/-20 bounded 0–100. Legal inquiries reveal familiarity and category-specific goods expertise; G02 questioning requires stolen-goods familiarity as well as an actual native stolen offer. Expertise alone is never evidence. Native counterfeit purchases and appraisal AI are not overridden yet.
