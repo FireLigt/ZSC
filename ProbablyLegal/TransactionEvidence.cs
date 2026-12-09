@@ -18,7 +18,7 @@ namespace ProbablyLegal {
         public static int Reputation(int level,bool officer) { return (4+Math.Max(0,Math.Min(4,level))*2)*(officer?2:1); }
         public static bool Claim(RecordingEvidence clip,out int credits,out int reputation) {
             credits=0; reputation=0;
-            if(clip==null || !clip.submitted || !clip.customerConfirmed || clip.rewarded)return false;
+            if(clip==null || !clip.submitted || !clip.customerConfirmed || clip.playerOffense || clip.rewarded)return false;
             clip.rewarded=true; credits=Bounty(clip.level,clip.officer); reputation=Reputation(clip.level,clip.officer);return true;
         }
     }
@@ -29,6 +29,7 @@ namespace ProbablyLegal {
         public bool CanCapture(string dossier) { return pending.Count<capacity || pending.Exists(x=>x.dossier==dossier); }
         public bool Start() { if(recording || battery<20)return false; battery-=20; recording=true; useful=false; return true; }
         // Player's own recorded offenses never disappear when customer footage is full.
+        public void RecordSelfOffense(string dossier,string trade) { if(!recording)return; useful=true; var clip=pending.Find(x=>x.dossier==dossier); if(clip!=null){clip.playerOffense=true;if(!clip.tradeIds.Contains(trade))clip.tradeIds.Add(trade);} }
         public bool Capture(string dossier,string trade,bool playerOffense) {
             if(!recording || string.IsNullOrEmpty(dossier))return false;
             if(playerOffense)useful=true;

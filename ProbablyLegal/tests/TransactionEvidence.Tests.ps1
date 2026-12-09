@@ -36,3 +36,14 @@ $c=[ProbablyLegal.JudicialCamera]::new()
 $null=$c.Upgrade()
 Assert ($c.Start() -and $c.CaptureConfirmedCustomer('visit1',1,$false) -and $c.CaptureConfirmedCustomer('visit2',2,$false) -and $c.battery -eq 80) 'one activation spans two unique customer visits'
 Assert (-not $c.CanCapture('visit3') -and -not $c.Stop()) 'capacity enforced across visits without time drain'
+
+$c=[ProbablyLegal.JudicialCamera]::new()
+$null=$c.Start()
+$c.RecordSelfOffense('self','trade')
+Assert ($c.pending.Count -eq 0 -and $c.useful -and $c.CanCapture('customer')) 'self evidence does not consume customer capacity'
+Assert ($c.CaptureConfirmedCustomer('customer',3,$true)) 'customer clip remains available'
+$c.RecordSelfOffense('customer','joint')
+$null=$c.Stop()
+$archive=[Collections.Generic.List[ProbablyLegal.RecordingEvidence]]::new()
+$null=$c.Submit($archive)
+Assert (-not [ProbablyLegal.JudicialRewards]::Claim($archive[0],[ref]$cash,[ref]$rep)) 'joint offense prevents bounty farming'

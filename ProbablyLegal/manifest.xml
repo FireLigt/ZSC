@@ -3,7 +3,7 @@
   <ID>probably_legal</ID>
   <Name>深空当铺：可能是法律</Name>
   <Author>Probably Legal Project</Author>
-  <ModVersion>0.3.8</ModVersion>
+  <ModVersion>0.3.9</ModVersion>
   <Description>司法部柜台试作：调查旧泵来源，选择摄像时机，通过法典提出指控或辩护。</Description>
   <GameVersions><Version>1.0.0</Version></GameVersions>
   <Prerequisites />
