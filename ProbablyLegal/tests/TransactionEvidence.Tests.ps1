@@ -31,3 +31,8 @@ $clip=[ProbablyLegal.RecordingEvidence]::new();$clip.submitted=$true;$clip.playe
 Assert (-not [ProbablyLegal.JudicialRewards]::Claim($clip,[ref]$cash,[ref]$rep)) 'self offense not reward'
 $clip.customerConfirmed=$true;$clip.submitted=$false
 Assert (-not [ProbablyLegal.JudicialRewards]::Claim($clip,[ref]$cash,[ref]$rep)) 'unsent footage not reward'
+
+$c=[ProbablyLegal.JudicialCamera]::new()
+$null=$c.Upgrade()
+Assert ($c.Start() -and $c.CaptureConfirmedCustomer('visit1',1,$false) -and $c.CaptureConfirmedCustomer('visit2',2,$false) -and $c.battery -eq 80) 'one activation spans two unique customer visits'
+Assert (-not $c.CanCapture('visit3') -and -not $c.Stop()) 'capacity enforced across visits without time drain'
