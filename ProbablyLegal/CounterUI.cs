@@ -103,7 +103,8 @@ namespace ProbablyLegal
                 }
                 if (GUILayout.Button(bridge.State.camera.recording?"关闭原版监察":"开启原版监察")) notice=bridge.State.camera.recording?bridge.StopCamera():bridge.StartCamera();
                 if (bridge.State.camera.recording && GUILayout.Button("提交当前顾客交易举报")) notice=bridge.ReportCurrent();
-                if (!bridge.State.camera.recording && GUILayout.Button("归档原版监察录像")) notice=bridge.SubmitClips();
+                if (!bridge.State.camera.recording && GUILayout.Button("归档监察录像（未确认供述无奖励）")) notice=bridge.SubmitClips();
+                if (!bridge.State.camera.recording && bridge.Current!=null && bridge.State.camera.pending.Exists(x=>x.dossier==bridge.Current.id && x.reliefRecorded && !x.reliefConfirmed) && GUILayout.Button("呼叫司法部 · 确认L04"))notice=bridge.ConfirmRelief();
                 if (!bridge.State.camera.recording) {
                     GUILayout.BeginHorizontal();
                     if(GUILayout.Button("电子元件升级"))notice=bridge.UpgradeCamera();
@@ -111,6 +112,7 @@ namespace ProbablyLegal
                     GUILayout.EndHorizontal();
                 }
                 if(bridge.HasClient && bridge.OwnsBook("通用法")) { GUILayout.Label("G02 · 来源质询（每种话术每次来访限一次）"); if(GUILayout.Button("这东西从哪里来的？"))notice=bridge.QuestionOrigin(0); if(GUILayout.Button("原来的主人同意你出售吗？"))notice=bridge.QuestionOrigin(1); if(GUILayout.Button("如果查到原主，你能解释吗？"))notice=bridge.QuestionOrigin(2); }
+                if(bridge.CanAskRelief && GUILayout.Button("L04 · 你以前偷过救济物资吗？"))notice=bridge.AskRelief();
                 if (GUILayout.Button("登记法律援助申请")) notice = bridge.RequestAid();
                 if(bridge.CurrentAid!=null && GUILayout.Button("法律援助：补充询问"))notice=bridge.AidQuestion();
                 if (bridge.Current != null) GUILayout.Label("当前案卷：" + bridge.Current.subject + " · " + bridge.Current.summary);
@@ -274,6 +276,8 @@ namespace ProbablyLegal
         }
     }
 }
+
+
 
 
 

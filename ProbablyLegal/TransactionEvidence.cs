@@ -11,7 +11,7 @@ namespace ProbablyLegal {
         public string dossier;
         public List<string> tradeIds=new List<string>();
         public bool playerOffense, submitted, customerConfirmed, officer, rewarded;
-        public int level;
+        public int level; public bool reliefRecorded, reliefConfirmed;
     }
     public static class JudicialRewards {
         public static int Bounty(int level,bool officer) { int[] tiers={150,150,400,1000,2500}; return tiers[Math.Max(0,Math.Min(4,level))]*(officer?2:1); }
@@ -48,14 +48,18 @@ namespace ProbablyLegal {
             clip.customerConfirmed=true; clip.officer=officer; clip.level=Math.Max(clip.level,level);
             return true;
         }
+        public bool CaptureRelief(string dossier) { if(!Capture(dossier,"L04:relief-admission",false))return false; pending.Find(x=>x.dossier==dossier).reliefRecorded=true; return true; }
+        public bool ConfirmRelief(string dossier) { if(recording)return false; var clip=pending.Find(x=>x.dossier==dossier); if(clip==null || !clip.reliefRecorded || clip.reliefConfirmed)return false; clip.reliefConfirmed=true; clip.customerConfirmed=true; clip.level=System.Math.Max(clip.level,2); return true; }
         public bool Stop() { if(!recording)return false; recording=false; bool waste=!useful; useful=false; return waste; }
         public int Submit(List<RecordingEvidence> archive) {
             if(recording)return 0;
-            int n=pending.Count; foreach(var clip in pending){clip.submitted=true;archive.Add(clip);}pending.Clear();return n;
+            int n=0; for(int i=pending.Count-1;i>=0;i--){var clip=pending[i]; clip.submitted=true;archive.Add(clip);pending.RemoveAt(i);n++;}return n;
         }
         public bool Upgrade() { if(recording || capacity>=10)return false; capacity++;return true; }
     }
 }
+
+
 
 
 

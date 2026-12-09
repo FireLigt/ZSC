@@ -5,7 +5,7 @@ namespace ProbablyLegal {
     [Serializable] public sealed class Dossier {
         public string id, subject, faction, summary;
         public int day; public int covertKind; public bool covertAsked; public string disputeItem; public int disputeId; public bool disputeAttempted, disputeAccepted; public CustomerKnowledge knowledge; public QuestionRecord questions=new QuestionRecord(); public List<int> admittedItemIds=new List<int>();
-        public bool wanted, reported, resolved, knowledgeChecked, knowledgeLow;
+        public bool reliefAsked; public bool wanted, reported, resolved, knowledgeChecked, knowledgeLow;
     }
     [Serializable] public sealed class JudicialState {
         public int schema=1, reputation, battery=100, capacity=1, components=2, sequence;
@@ -247,6 +247,9 @@ namespace ProbablyLegal {
             if(result==2)return LastMessage="顾客：我刚才已经说过了。";
             return LastMessage="顾客：我没有更多可以说的。";
         }
+        public bool CanAskRelief { get { return client!=null && active!=null && OwnsLaw("L04") && !active.reliefAsked && ReliefConfession.Eligible(CovertGroup(),active.covertKind,client.isWanted || client.isAug || !CustomerKnowledge.SupportsBuyer(client.identifier)); } }
+        public string AskRelief() { if(!CanAskRelief)return LastMessage="当前顾客不适用或已询问。"; EnsureKnowledge(); active.reliefAsked=true; bool admits=ReliefConfession.Admits(active.knowledge.law,UnityEngine.Random.Range(0,100)); bool captured=admits && state.camera.CaptureRelief(active.id); Save(); return LastMessage=admits?"顾客（模组事件）：我以前偷过下层区发放的救济物资，还私自拿去卖了。"+(captured?" 已记录L04供述；关闭摄像头后引用L04。":" 未取得录像。"):"顾客：我没什么可以告诉你的。"; }
+        public string ConfirmRelief() { if(client==null || active==null || !OwnsLaw("L04") || !state.camera.ConfirmRelief(active.id))return LastMessage="请关闭摄像头，并取得当前顾客的L04供述。"; foreach(var trade in state.trades)if(trade.dossier==active.id && trade.recorded && trade.G02=="Established"){var clip=state.camera.pending.Find(x=>x.dossier==active.id);clip.playerOffense=true;} active.summary="司法部受理L04救济物资盗取及倒卖案（模组裁定，未触发原版逮捕）。"; Save(); return SubmitClips(); }
         private string GoodsInquiry(string law) {
             if((law!="G02" && law!="G04") || EmporiumEntry.Instance==null)return "";
             int recognized=0, offered=0;
@@ -283,6 +286,7 @@ namespace ProbablyLegal {
                 foreach(var law in laws)AidRules.Cite(c,law);
                 string result=AidRules.Review(c); if(c.status!="open")selectedAid=null; Save();return LastMessage=result;
             }
+            foreach(var law in laws)if(law=="L04" && active!=null && state.camera.pending.Exists(x=>x.dossier==active.id && x.reliefRecorded && !x.reliefConfirmed))return ConfirmRelief();
             // The native report API is selected only for matching transaction articles.
             bool relevant=false;
             foreach(var law in laws)if((law=="G02" && client!=null && client.IsSellingStolen()) || (law=="G04" && client!=null && client.IsSellingContraband()))relevant=true;
@@ -331,6 +335,8 @@ namespace ProbablyLegal {
         }
     }
 }
+
+
 
 
 

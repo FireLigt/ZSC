@@ -47,3 +47,15 @@ $null=$c.Stop()
 $archive=[Collections.Generic.List[ProbablyLegal.RecordingEvidence]]::new()
 $null=$c.Submit($archive)
 Assert (-not [ProbablyLegal.JudicialRewards]::Claim($archive[0],[ref]$cash,[ref]$rep)) 'joint offense prevents bounty farming'
+$c=[ProbablyLegal.JudicialCamera]::new()
+Assert (-not $c.CaptureRelief('lower')) 'no retroactive confession recording'
+$null=$c.Start()
+Assert ($c.CaptureRelief('lower') -and -not $c.ConfirmRelief('lower')) 'capture first confirm only after stop'
+Assert (-not $c.Stop()) 'recorded confession is useful'
+Assert (-not $c.ConfirmRelief('other') -and $c.ConfirmRelief('lower') -and -not $c.ConfirmRelief('lower')) 'same dossier confirmation once'
+$archive=[Collections.Generic.List[ProbablyLegal.RecordingEvidence]]::new()
+$null=$c.Submit($archive)
+Assert ([ProbablyLegal.JudicialRewards]::Claim($archive[0],[ref]$cash,[ref]$rep) -and $cash -eq 400 -and $rep -eq 8) 'L04 bounty'
+$c=[ProbablyLegal.JudicialCamera]::new();$null=$c.Start();$null=$c.CaptureRelief('lower');$null=$c.Stop()
+$archive=[Collections.Generic.List[ProbablyLegal.RecordingEvidence]]::new();$null=$c.Submit($archive)
+Assert (-not [ProbablyLegal.JudicialRewards]::Claim($archive[0],[ref]$cash,[ref]$rep) -and $c.pending.Count -eq 0) 'unconfirmed archive no bounty or capacity lock'
