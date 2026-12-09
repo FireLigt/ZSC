@@ -9,3 +9,10 @@ Assert ($l.Recognizes('G03',50) -and -not $u.Recognizes('G03',50)) 'counterfeit 
 Assert ($l.Recognizes('G02',50) -and -not $u.Recognizes('G02',50)) 'stolen expertise'
 Assert ($l.Recognizes('G04',50) -and -not $u.Recognizes('G04',50)) 'contraband expertise'
 Assert ([ProbablyLegal.CustomerKnowledge]::Create('security',20,20,20,20).law -eq 100) 'bounded scores'
+
+Assert ([ProbablyLegal.CustomerKnowledge]::SupportsBuyer('upperLowerVisitor') -and -not [ProbablyLegal.CustomerKnowledge]::SupportsBuyer('eleanorBailOfficer')) 'ordinary buyer allowlist'
+Assert ([ProbablyLegal.CustomerKnowledge]::CounterfeitCategory('CATEGORY_REPLICA') -and -not [ProbablyLegal.CustomerKnowledge]::CounterfeitCategory('CATEGORY_WATER_PURITY')) 'counterfeit category only'
+$u.counterfeit=0;$l.counterfeit=100
+Assert (-not $u.DetectCounterfeit('visit',11,'CATEGORY_REPLICA') -and $l.DetectCounterfeit('visit',11,'CATEGORY_REPLICA')) 'detection extremes'
+$u.counterfeit=50;$r=$u.DetectCounterfeit('visit',11,'CATEGORY_REPLICA')
+Assert ($r -eq $u.DetectCounterfeit('visit',11,'CATEGORY_REPLICA')) 'stable repeated inspection'

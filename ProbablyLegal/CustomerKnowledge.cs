@@ -16,6 +16,9 @@ namespace ProbablyLegal {
             return new CustomerKnowledge{law=Vary(l,lawRoll),stolen=Vary(s,stolenRoll),contraband=Vary(c,contrabandRoll),counterfeit=Vary(f,counterfeitRoll)};
         }
         private static int Vary(int baseline,int roll){return Math.Max(0,Math.Min(100,baseline+Math.Max(-20,Math.Min(20,roll))));}
+        public static bool SupportsBuyer(string id) { return id=="upperLowerVisitor" || id=="upperLowerVisitorLuxury" || id=="junker" || id=="scavGeneral" || id=="lower_level_rare_merchant" || id=="brokeUpperLevel"; }
+        public static bool CounterfeitCategory(string category) { return category=="CATEGORY_GENUINE_CIGARETTE" || category=="CATEGORY_GENUINE_STAMP" || category=="CATEGORY_GENUINE_INJECTOR" || category=="CATEGORY_REPLICA"; }
+        public bool DetectCounterfeit(string visit,int item,string category) { unchecked { uint h=2166136261; foreach(char ch in (visit??"")+":"+item+":"+category){h^=ch;h*=16777619;} return h%100<counterfeit; } }
         public int Expertise(string lawId){switch(lawId){case "G02":return stolen;case "G03":return counterfeit;case "G04":return contraband;default:return law;}}
         public bool Recognizes(string lawId,int roll){return roll>=0 && roll<Expertise(lawId);}
     }

@@ -28,8 +28,9 @@ namespace ProbablyLegal {
         private StoreClientInstance visit;
         private StoreClient client;
         private Dossier active; private string selectedAid; private string selectedWanted; private string selectedSelf;
+        private Func<ItemFeature,StoreClient,bool> originalExposure, knowledgeExposure;
         private readonly HashSet<int> inspectedStolen=new HashSet<int>();
-        private void Detach() { if(client!=null){client.onItemSold-=PlayerBought;client.onItemBought-=PlayerSold;client.onCaptureAction-=NativeCaptured;} client=null; inspectedStolen.Clear(); }
+        private void Detach() { if(client!=null){if(knowledgeExposure!=null && client.canClientExposeFeature==knowledgeExposure)client.canClientExposeFeature=originalExposure;client.onItemSold-=PlayerBought;client.onItemBought-=PlayerSold;client.onCaptureAction-=NativeCaptured;} client=null; originalExposure=null;knowledgeExposure=null; inspectedStolen.Clear(); }
         
         private void Start() { ModHook.OnGameLoadedLate += ResetRun; }
         private void OnDestroy() { ModHook.OnGameLoadedLate -= ResetRun; Detach(); }
@@ -63,7 +64,7 @@ namespace ProbablyLegal {
             if(v==visit && (client!=null || v==null))return;
             // Recording is manually controlled across visits; capacity limits retained customer clips.
             Detach(); visit=v; active=null;
-            if(v!=null && store.IsClientPresent()) {client=v.GetClientBlueprint(); if(client!=null){client.onItemSold+=PlayerBought;client.onItemBought+=PlayerSold;client.onCaptureAction+=NativeCaptured; if(client.isWanted)RegisterWanted();}}
+            if(v!=null && store.IsClientPresent()) {client=v.GetClientBlueprint(); if(client!=null){client.onItemSold+=PlayerBought;client.onItemBought+=PlayerSold;client.onCaptureAction+=NativeCaptured; if(client.isWanted)RegisterWanted(); AttachKnowledgeExposure();}}
         }
                 public string AuditTrades() { int established=0, unknown=0; foreach(var t in state.trades) { if(t.G02=="Established")established++; else if(t.G02=="Unknown")unknown++; } return LastMessage="自辩审查：G02构成事实 "+established+"；知情证据不足 "+unknown+"。不改变原版裁定。"; }
         public string InspectOffer() {
@@ -174,6 +175,19 @@ namespace ProbablyLegal {
         public bool OwnsBook(string book) {return state.ownedBooks.Contains(book); }
         public string BuyBook(string book) { if(string.IsNullOrEmpty(run) || Array.IndexOf(Codex.Books,book)<0 || OwnsBook(book))return LastMessage="法典不可重复购买。"; int price=book==Codex.Books[0]?100:150; if(!PlayerStore.Instance.HasCredit(price))return LastMessage="信用点不足。"; ModHelper.AddCredit(-price,false);state.ownedBooks.Add(book);Save();return LastMessage="已购买法典："+book; }
         private bool OwnsLaw(string law) { foreach(var a in Codex.Articles)if(a.Id==law)return OwnsBook(a.Book); return false; }
+        private void AttachKnowledgeExposure() {
+            if(client==null || client.isWanted || client.isAug || !CustomerKnowledge.SupportsBuyer(client.identifier))return;
+            if(client.clientFaction!=StoreClient.FACTION_UPPER && client.clientFaction!=StoreClient.FACTION_LOWER)return;
+            Observe();EnsureKnowledge();
+            var profile=active.knowledge;var dossier=active.id;
+            var native=client.canClientExposeFeature;
+            originalExposure=native;
+            knowledgeExposure=(feature,buyer)=>{
+                if(feature==null || !CustomerKnowledge.CounterfeitCategory(feature.category))return native!=null && native(feature,buyer);
+                return profile.DetectCounterfeit(dossier,feature.parentItemUniqueId,feature.category);
+            };
+            client.canClientExposeFeature=knowledgeExposure;
+        }
         private void EnsureKnowledge() {
             if(active==null || client==null)return;
             if(active.knowledge==null){
