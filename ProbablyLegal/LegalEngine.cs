@@ -34,11 +34,11 @@ namespace ProbablyLegal {
             new Rule("G05", "*", "coercion", "proportionateDefense", false),
             new Rule("G06", "*", "privateBenefit,improperOfficialFavor", "lawfulFee", false),
             new Rule("G07", "*", "obstruction,intent", "lawfulRefusal", false),
-            new Rule("G08", "*", "officialAction,abuseAuthority", "validAuthority", false),
+            new Rule("G08", "*", "officialAction,abuseAuthority", "", false),
             new Rule("G09", "*", "charge", "", true),
             new Rule("G10", "*", "officer,provenOffense", "", true),
             new Rule("L01", "lower", "abandoned,ownerless", "", true),
-            new Rule("L02", "lower", "taking,otherOwner,unauthorized", "", false),
+            new Rule("L02", "lower", "taking,otherOwner,unauthorized", "abandoned", false),
             new Rule("L03", "lower", "survivalEmergency,nonviolent,proportionate", "", true),
             new Rule("L04", "lower", "reliefProperty,unauthorizedTradeOrTaking", "", false),
             new Rule("L05", "lower", "reasonableCheck,unawareAtPurchase", "", true),
@@ -54,7 +54,7 @@ namespace ProbablyLegal {
             new Rule("C06", "resident", "coercedPropertyTransfer", "validAuthority", false),
             new Rule("C07", "resident", "groupOnlyAccusation", "individualEvidence", true),
             new Rule("C08", "resident", "militaryGoods,trade", "validPermit", false),
-            new Rule("C09", "resident", "contractBreach,actualDamage", "justification", false),
+            new Rule("C09", "resident", "contractBreach,actualDamage", "justification", true),
             new Rule("U01", "upper", "registeredHighValue,trade", "ownershipProof", false),
             new Rule("U02", "upper", "registeredGoods,purchase", "reasonableCheck", false),
             new Rule("U03", "upper", "stolen,ownerClaim", "", true),
@@ -70,11 +70,11 @@ namespace ProbablyLegal {
             new Rule("I04", "interstellar", "dangerousAlienLife,possessOrTrade", "validPermit", false),
             new Rule("I05", "interstellar", "regulatedAlienTech,trade", "validPermit", false),
             new Rule("I06", "interstellar", "protectedHeritage,unauthorizedTrade", "", false),
-            new Rule("I07", "interstellar", "legalEntry,lawfulOwnership,unregulatedSouvenir", "", true),
+            new Rule("I07", "interstellar", "legalEntry,lawfulOwnership,unregulatedSouvenir,lawfulTrade", "", true),
             new Rule("I08", "interstellar", "diplomaticStatus,commercialActivity", "specificTreaty", true),
             new Rule("I09", "interstellar", "registeredStolenForeign,trade", "", false),
             new Rule("W01", "labor", "lawfulPersonalProperty", "", true),
-            new Rule("W02", "labor", "minedResource,validLaborContract", "", true),
+            new Rule("W02", "labor", "minedResource,validLaborContract,contractGrantsOwnership", "", true),
             new Rule("W03", "labor", "employerEquipment,trade", "disposalPermit", false),
             new Rule("W04", "labor", "industrialScrap,disposalPermit", "inUseOrRegulated", true),
             new Rule("W05", "labor", "safetyEquipment,inUse,unauthorizedRemovalOrSale", "", false),
@@ -86,4 +86,6 @@ namespace ProbablyLegal {
         public static Verdict Evaluate(string id,FactSet facts){var r=Find(id);return r==null?Verdict.NotApplicable:r.Evaluate(facts);}
     }
 }
+
+
 

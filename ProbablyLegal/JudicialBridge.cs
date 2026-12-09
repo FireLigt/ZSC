@@ -109,7 +109,7 @@ namespace ProbablyLegal {
                 var charge=JudicialServices.Open(trade,Today()); if(charge!=null)state.selfCases.Add(charge);
                 // Record only demonstrated player knowledge; seller intent and permits remain unknown.
                 if(trade.recorded && stolen && trade.knownBefore)state.camera.RecordSelfOffense(active.id,trade.id);
-                if(direction=="purchase" && trade.recorded && stolen && !active.reported && active.questions!=null && active.questions.recordedAdmission && active.admittedItemIds!=null && active.admittedItemIds.Contains(item.uniqueId) && state.camera.CaptureConfirmedCustomer(active.id,trade.contrabandLevel,client.clientFaction==StoreClient.FACTION_SECURITY)){active.reported=true;if(trade.knownBefore)state.camera.RecordSelfOffense(active.id,trade.id);active.summary="已录得知情证词及同一物品的完成交易；买卖双方责任分别审查。知情收购不能领取举报奖金。";}
+                if(direction=="purchase" && trade.recorded && stolen && !active.reported && active.questions!=null && active.questions.recordedAdmission && active.admittedItemIds!=null && active.admittedItemIds.Contains(item.uniqueId) && state.camera.CaptureConfirmedCustomer(active.id,System.Math.Max(2,trade.contrabandLevel),client.clientFaction==StoreClient.FACTION_SECURITY)){active.reported=true;if(trade.knownBefore)state.camera.RecordSelfOffense(active.id,trade.id);active.summary="已录得知情证词及同一物品的完成交易；买卖双方责任分别审查。知情收购不能领取举报奖金。";}
                 Save();
             } catch(Exception) { LastMessage="交易证据登记失败；原版交易不受影响。"; }
         }
@@ -121,7 +121,7 @@ namespace ProbablyLegal {
                 Observe();
                 if(active.reported)return;
                 int level=ContrabandHelper.GetHighestContrabandLevelInt(EmporiumEntry.Instance.GetAllNonOwnedItem());
-                if(state.camera.CaptureConfirmedCustomer(active.id,level,client.clientFaction==StoreClient.FACTION_SECURITY)) {
+                if(state.camera.CaptureConfirmedCustomer(active.id,System.Math.Max(client.IsSellingContraband()?3:2,level),client.clientFaction==StoreClient.FACTION_SECURITY)) {
                     active.reported=true; foreach(var trade in state.trades)if(trade.dossier==active.id && trade.recorded && trade.G02=="Established")state.camera.RecordSelfOffense(active.id,trade.id); active.summary="原版确认赃物/违禁品举报；司法部录像待提交。"; Save();
                 }
             } catch(Exception) { LastMessage="司法部举报证据未能登记；保留原版事件。"; }
@@ -172,7 +172,7 @@ namespace ProbablyLegal {
             if(active.covertKind!=2)return LastMessage="顾客：我只是想确认商品来源。";
             bool captured=CovertEvidence.CounterEvidence(active.covertKind,active.covertAsked,state.camera.recording,state.camera.CanCapture(active.id)) && !active.reported;
             active.covertAsked=true;
-            if(captured && state.camera.CaptureConfirmedCustomer(active.id,1,true)){active.reported=true;active.summary="模组便衣索贿证词：以私人利益换取不正当公务待遇；G06，待归档。";}
+            if(captured && state.camera.CaptureConfirmedCustomer(active.id,LawPolicy.Find("G06").Tier,true)){active.reported=true;active.summary="模组便衣索贿证词：以私人利益换取不正当公务待遇；G06，待归档。";}
             Save();
             return LastMessage="顾客（模组补充事件）：我是治安部的。给我50信用点，我就违规放过你的店。玩家拒绝。"+(captured?" 已取得G06索贿记录，关闭摄像头后可归档。":" 未取得有效记录。");
         }
@@ -335,6 +335,7 @@ namespace ProbablyLegal {
         }
     }
 }
+
 
 
 

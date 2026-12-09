@@ -15,7 +15,7 @@ namespace ProbablyLegal
     public static class Codex
     {
         public static readonly string[] Books = { "通用法", "下层法", "居民法", "上层法", "星际法", "劳动法" };
-        public static readonly Article[] Articles = {
+        public static readonly Article[] Articles = LawPolicy.Sort(new Article[] {
             new Article("通用法", "G01", "盗窃罪", "禁止非法取得他人财物。"),
             new Article("通用法", "G02", "知情销赃罪", "禁止明知物品为赃物仍收购、出售或交换；单纯持有普通赃物不构成本罪，仍可追偿。合理审查且不知情者不承担本罪责任。"),
             new Article("通用法", "G03", "交易欺诈罪", "禁止故意隐瞒商品真实性质、伪造凭证或提供虚假交易信息。"),
@@ -70,7 +70,8 @@ namespace ProbablyLegal
             new Article("劳动法", "W06", "危险资源管制", "未经许可不得出售受管制矿物及工业化学品。"),
             new Article("劳动法", "W07", "工资侵占", "管理人员不得侵吞劳动者工资及补偿金。"),
             new Article("劳动法", "W08", "强迫劳动", "禁止通过扣留财产、威胁或暴力强迫劳动。"),
-        };
+        });
     }
 }
+
 

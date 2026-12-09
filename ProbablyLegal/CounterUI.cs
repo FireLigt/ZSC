@@ -10,7 +10,7 @@ namespace ProbablyLegal
         private bool visible;
         private string pendingArticle; private bool defenseMode;
         private int tab; private int mainTab; private Vector2 nativeScroll; private string nativePending; private string nativeContext; private bool nativeDefense; private int nativeBook; private readonly List<string> nativeSelected=new List<string>();
-        private int book;
+        private int book; private int practiceBook, practiceIndex, practiceVariant; private string practiceResult="";
         private int windowId;
         private int caseNumber;
         private Vector2 scroll;
@@ -76,7 +76,7 @@ namespace ProbablyLegal
             if (GUILayout.Button("收起  F7", GUILayout.Width(90))) ToggleWindow();
             GUILayout.EndHorizontal();
             var bridge = GetComponent<JudicialBridge>();
-            mainTab=GUILayout.Toolbar(mainTab,new[]{"原版柜台","原版法典","原版案卷","独立演练"});
+            mainTab=GUILayout.Toolbar(mainTab,new[]{"原版柜台","原版法典","原版案卷","独立演练","法条训练"});
             nativeScroll=GUILayout.BeginScrollView(nativeScroll);
             if(mainTab==1 && bridge!=null) DrawNativeCodex(bridge); else if(mainTab==2 && bridge!=null) DrawNativeDossiers(bridge);
             else if (mainTab==0 && bridge != null) {
@@ -143,10 +143,14 @@ namespace ProbablyLegal
                 GUILayout.EndScrollView();
                 GUILayout.Box(notice, GUILayout.ExpandWidth(true));
             }
+            if(mainTab==4)DrawLawPractice();
             GUILayout.EndScrollView(); if(mainTab!=3)GUILayout.Box(notice,GUILayout.ExpandWidth(true));
             GUI.DragWindow(new Rect(0, 0, window.width, 22));
         }
 
+        private void DrawLawPractice(){
+            GUILayout.Label("独立训练：不影响实际存档、金钱或声望。"); practiceBook=GUILayout.SelectionGrid(practiceBook,Codex.Books,3); var list=new List<Article>(); foreach(var a in Codex.Articles)if(a.Book==Codex.Books[practiceBook])list.Add(a); practiceIndex=Mathf.Clamp(practiceIndex,0,list.Count-1); var names=new string[list.Count];for(int i=0;i<list.Count;i++)names[i]=list[i].Id+" "+list[i].Title; practiceIndex=GUILayout.SelectionGrid(practiceIndex,names,2); var article=list[practiceIndex]; var rule=LegalEngine.Find(article.Id); GUILayout.Label(article.Text); practiceVariant=GUILayout.SelectionGrid(practiceVariant,rule.Exceptions.Length>0?new[]{"完整证据","要件不成立","证据不足","存在例外"}:new[]{"完整证据","要件不成立","证据不足"},2); if(practiceVariant==3 && rule.Exceptions.Length==0)practiceVariant=0; GUILayout.Label(LawPractice.Explain(article.Id,practiceVariant)); if(GUILayout.Button("提交法条裁定")){var result=LegalEngine.Evaluate(article.Id,LawPractice.Evidence(article.Id,practiceVariant)); practiceResult=article.Id+"："+(result==Verdict.Established?"违法成立 · 基准奖金 "+LawPolicy.Find(article.Id).Bounty:result==Verdict.ReliefEstablished?"权利／程序／赔偿依据成立":result==Verdict.Unknown?"证据不足":"指控或主张不成立");} GUILayout.Label(practiceResult);
+        }
         private void DrawNativeCodex(JudicialBridge bridge) {
             bool next=GUILayout.Toggle(nativeDefense,"辩护 / 自辩");
             if(next!=nativeDefense){nativeDefense=next;nativeSelected.Clear();nativePending=null;bridge.ClearDefenseSelection();}
@@ -159,7 +163,7 @@ namespace ProbablyLegal
                 if(GUILayout.Button((nativeSelected.Contains(article.Id)?"✓ ":"")+article.Id+" "+article.Title)){
                     if(nativeSelected.Contains(article.Id))nativeSelected.Remove(article.Id);else nativePending=article.Id;
                 }
-                GUILayout.Label(article.Text);
+                GUILayout.Label(LawPolicy.Label(article.Id)+" · "+article.Text); GUILayout.Label("适用："+LawPolicy.Find(article.Id).Use);
                 if(nativePending==article.Id) {
                     GUILayout.BeginHorizontal();
                     if(!nativeDefense && article.Id=="G02" && bridge.HasGoodsDispute && GUILayout.Button("狡辩")){notice=bridge.BluffGoods();nativePending=null;}
@@ -253,7 +257,7 @@ namespace ProbablyLegal
                 bool next = GUILayout.Toggle(active, article.Id + "　" + article.Title);
                 if (next && !active) pendingArticle = article.Id;
                 else if (!next && active) selected.Remove(article.Id);
-                GUILayout.Label(article.Text);
+                GUILayout.Label(LawPolicy.Label(article.Id)+" · "+article.Text); GUILayout.Label("适用："+LawPolicy.Find(article.Id).Use);
                 var bridge = GetComponent<JudicialBridge>(); if (bridge != null && bridge.Current != null) GUILayout.Label("原版案卷判定：" + bridge.EvaluateCurrent(article.Id));
             }
             if (!string.IsNullOrEmpty(pendingArticle)) { GUILayout.Label("选择 " + pendingArticle + " 的操作"); GUILayout.BeginHorizontal(); if (GUILayout.Button(defenseMode ? "指出" : "询问")) { if (defenseMode) { if (!selected.Contains(pendingArticle)) selected.Add(pendingArticle); } else notice = current.Inquiry(pendingArticle); pendingArticle = null; } if (pendingArticle != null && GUILayout.Button(defenseMode ? "狡辩" : "确认")) { if (defenseMode) notice = current.Bluff(pendingArticle); else if (!selected.Contains(pendingArticle)) selected.Add(pendingArticle); pendingArticle = null; } GUILayout.EndHorizontal(); }
@@ -276,6 +280,8 @@ namespace ProbablyLegal
         }
     }
 }
+
+
 
 
 

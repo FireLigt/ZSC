@@ -1,5 +1,5 @@
 $ErrorActionPreference='Stop'
-Add-Type -Path @((Join-Path $PSScriptRoot '../LegalEngine.cs'),(Join-Path $PSScriptRoot '../Codex.cs'))
+Add-Type -Path @((Join-Path $PSScriptRoot '../LegalEngine.cs'),(Join-Path $PSScriptRoot '../Codex.cs'),(Join-Path $PSScriptRoot '../LawPolicy.cs'),(Join-Path $PSScriptRoot '../TransactionEvidence.cs'),(Join-Path $PSScriptRoot '../LawPractice.cs'))
 function Assert-Rule($v,$label) { if(!$v){throw "FAIL $label"}; "PASS $label" }
 $rules=[ProbablyLegal.LegalEngine]::Rules
 Assert-Rule ($rules.Count -eq 54) '54 executable rule definitions'
@@ -20,3 +20,26 @@ Assert-Rule $true 'all 54 positive, unknown, negative and applicable exception p
 $f=[ProbablyLegal.FactSet]::new();$f.Set('stolen',$true);$f.Set('trade',$false);$f.Set('knowledge',$true)
 Assert-Rule ([ProbablyLegal.LegalEngine]::Evaluate('G02',$f) -eq [ProbablyLegal.Verdict]::NotEstablished) 'mere possession not G02'
 Assert-Rule ([ProbablyLegal.LegalEngine]::Evaluate('W03',$f) -eq [ProbablyLegal.Verdict]::NotApplicable) 'scope enforcement'
+
+
+
+$last=@{}
+foreach($a in [ProbablyLegal.Codex]::Articles){
+  $p=[ProbablyLegal.LawPolicy]::Find($a.Id)
+  if($last.ContainsKey($a.Book) -and $last[$a.Book] -gt $p.Tier){throw "unsorted $($a.Id)"}
+  $last[$a.Book]=$p.Tier
+  $r=[ProbablyLegal.LegalEngine]::Find($a.Id)
+  if(($p.Tier -eq 0) -ne $r.Relief){throw "reward classification $($a.Id)"}
+  foreach($v in 0,1,2){$result=$r.Evaluate([ProbablyLegal.LawPractice]::Evidence($a.Id,$v));if($v -eq 0 -and $result -notin @('Established','ReliefEstablished')){throw "practice positive $($a.Id)"};if($v -eq 1 -and $result -ne 'NotEstablished'){throw "practice negative $($a.Id)"};if($v -eq 2 -and $result -ne 'Unknown'){throw "practice unknown $($a.Id)"}}
+}
+Assert-Rule $true 'all 54 sorted, classified and playable training evidence paths'
+$f=[ProbablyLegal.LawPractice]::Evidence('U04',0);$f.Set('deception',$true)
+Assert-Rule ([ProbablyLegal.LawPolicy]::IncidentTier($f,[string[]]@('G03','U04','U04')) -eq 2) 'same deception pays highest tier once'
+$f=[ProbablyLegal.LawPractice]::Evidence('G08',0);$f.Set('validAuthority',$true)
+Assert-Rule ([ProbablyLegal.LegalEngine]::Evaluate('G08',$f) -eq 'Established') 'authorized officer can still abuse authority'
+$f=[ProbablyLegal.LawPractice]::Evidence('W02',0);$f.Set('contractGrantsOwnership',$false)
+Assert-Rule ([ProbablyLegal.LegalEngine]::Evaluate('W02',$f) -eq 'NotEstablished') 'contract alone does not grant ownership'
+$f=[ProbablyLegal.LawPractice]::Evidence('I07',0);$f.Set('lawfulTrade',$false)
+Assert-Rule ([ProbablyLegal.LegalEngine]::Evaluate('I07',$f) -eq 'NotEstablished') 'souvenir freedom does not legalize illegal trade'
+$f=[ProbablyLegal.LawPractice]::Evidence('L01',0);$f.AddScope('lower');$f.Set('taking',$true);$f.Set('otherOwner',$true);$f.Set('unauthorized',$true)
+Assert-Rule ([ProbablyLegal.LegalEngine]::Evaluate('L02',$f) -eq 'NotEstablished') 'abandoned property excluded from L02'
