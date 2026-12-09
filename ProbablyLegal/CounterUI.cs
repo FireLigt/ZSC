@@ -165,8 +165,9 @@ namespace ProbablyLegal
         }
         private void DrawNativeDossiers(JudicialBridge bridge) {
             GUILayout.Label("原版司法声望："+bridge.State.reputation+" | 案卷 "+bridge.State.dossiers.Count);
+            foreach(var w in bridge.State.wantedCases) { GUILayout.Label(w.subject+" · 司法部独立事件 · "+w.status+" · "+w.result); if(w.status=="detained" && GUILayout.Button("接受拘留辩护："+w.subject)){notice=bridge.SelectWanted(w.id);mainTab=1;nativeDefense=true;nativeSelected.Clear();nativePending=null;} }
             foreach(var c in bridge.State.aidCases) {
-                GUILayout.Label(c.subject+" · "+c.status+(c.nativeArrestObserved?" · 原版逮捕记录":"")+" · "+c.outcome);
+                GUILayout.Label(c.subject+" · "+c.status+""+" · "+c.outcome);
                 if(c.status=="open" && GUILayout.Button("选择案件："+c.subject)){bridge.SelectAid(c.id);mainTab=1;nativeDefense=true;nativePending=null;nativeSelected.Clear();}
             }
             foreach(var d in bridge.State.dossiers)GUILayout.Label("第"+d.day+"日 "+d.subject+" · "+d.summary);
@@ -261,6 +262,7 @@ namespace ProbablyLegal
         }
     }
 }
+
 
 
 
