@@ -209,10 +209,22 @@ namespace ProbablyLegal {
             if(result==2)return LastMessage="顾客：我刚才已经说过了。";
             return LastMessage="顾客：我没有更多可以说的。";
         }
+        private string GoodsInquiry(string law) {
+            if((law!="G02" && law!="G04") || EmporiumEntry.Instance==null)return "";
+            int recognized=0, offered=0;
+            foreach(var item in EmporiumEntry.Instance.GetAllNonOwnedItem()) {
+                if(item==null)continue;
+                offered++;
+                bool flag=law=="G02"?StolenHelper.IsStolenItem(item):ContrabandHelper.IsContraband(item);
+                if(active.knowledge.RecognizesOfferedGoods(active.id,item.uniqueId,law,flag))recognized++;
+            }
+            if(offered==0)return "";
+            return recognized>0?" 顾客表示眼前货物中有可疑品（仅为模组线索，不构成供认或证据）。":" 顾客未指出可疑品（不代表货物合法）。";
+        }
         public string NativeInquiry(string law) {
             if(client==null)return LastMessage="没有当前顾客。";
             var r=LegalEngine.Find(law); if(!OwnsLaw(law))return LastMessage="先购买相应法典。"; if(r==null)return LastMessage="无此法条。";
-            Observe(); EnsureKnowledge(); return LastMessage="询问 "+law+"，顾客（模组补充对话）："+(active.knowledgeLow?"我不太懂这条规定。":"我知道这条规定。")+"；法律知识不等于犯罪知情。"+(law=="G02" || law=="G03" || law=="G04" ? (" 商品鉴别经验："+(active.knowledge.Expertise(law)>=70?"丰富":active.knowledge.Expertise(law)>=40?"一般":"有限")+"（不是违法证据）。"):"");
+            Observe(); EnsureKnowledge(); return LastMessage="询问 "+law+"，顾客（模组补充对话）："+(active.knowledgeLow?"我不太懂这条规定。":"我知道这条规定。")+"；法律知识不等于犯罪知情。"+(law=="G02" || law=="G03" || law=="G04" ? (" 商品鉴别经验："+(active.knowledge.Expertise(law)>=70?"丰富":active.knowledge.Expertise(law)>=40?"一般":"有限")+"（不是违法证据）。"):"")+GoodsInquiry(law);
         }
         public string NativeSubmit(bool defense,string[] laws) {
             if(laws==null || laws.Length==0)return LastMessage="请引用法条。"; foreach(var law in laws)if(!OwnsLaw(law))return LastMessage="先购买相应法典。";
@@ -281,6 +293,7 @@ namespace ProbablyLegal {
         }
     }
 }
+
 
 
 

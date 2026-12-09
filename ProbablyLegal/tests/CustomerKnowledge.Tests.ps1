@@ -16,3 +16,7 @@ $u.counterfeit=0;$l.counterfeit=100
 Assert (-not $u.DetectCounterfeit('visit',11,'CATEGORY_REPLICA') -and $l.DetectCounterfeit('visit',11,'CATEGORY_REPLICA')) 'detection extremes'
 $u.counterfeit=50;$r=$u.DetectCounterfeit('visit',11,'CATEGORY_REPLICA')
 Assert ($r -eq $u.DetectCounterfeit('visit',11,'CATEGORY_REPLICA')) 'stable repeated inspection'
+$u.stolen=0;$l.stolen=100;$l.contraband=100
+Assert (-not $u.RecognizesOfferedGoods('v',11,'G02',$true) -and $l.RecognizesOfferedGoods('v',11,'G02',$true)) 'stolen clue respects skill'
+Assert ($l.RecognizesOfferedGoods('v',11,'G04',$true) -and -not $l.RecognizesOfferedGoods('v',11,'G04',$false)) 'contraband clue requires actual flag'
+Assert (-not $l.RecognizesOfferedGoods('v',11,'G03',$true)) 'no unsupported clue'
