@@ -58,6 +58,7 @@ namespace ProbablyLegal
             {
                 var real = GetComponent<JudicialBridge>(); string text = (real != null && real.State.camera.recording) || (current != null && current.Recording) ? "● 上传中 · F7" : "司法部 · F7";
                 if (GUI.Button(new Rect(8, Screen.height - 44, 112, 36), text)) ToggleWindow();
+                if(real!=null && !string.IsNullOrEmpty(real.SuspiciousDialogue)) GUI.Box(new Rect(8,Screen.height-108,Mathf.Min(460,Screen.width-16),60),real.SuspiciousDialogue);
                 return;
             }
             window.width = Mathf.Min(610f, Screen.width - 16f);
@@ -78,6 +79,7 @@ namespace ProbablyLegal
             nativeScroll=GUILayout.BeginScrollView(nativeScroll);
             if(mainTab==1 && bridge!=null) DrawNativeCodex(bridge); else if(mainTab==2 && bridge!=null) DrawNativeDossiers(bridge);
             else if (mainTab==0 && bridge != null) {
+                if(!string.IsNullOrEmpty(bridge.SuspiciousDialogue)){GUILayout.Label(bridge.SuspiciousDialogue); if(bridge.OwnsBook("通用法") && GUILayout.Button("G06 · 询问是否要求私下利益"))notice=bridge.ChallengeCovert();}
                 GUILayout.Label("原版案卷：" + bridge.State.dossiers.Count + " · " + bridge.ProtectionStatus());
                 if (GUILayout.Button("登记当前原版顾客")) notice = bridge.Observe();
                 if(!bridge.State.cameraOwned && GUILayout.Button("购买司法监察摄像头 · 400信用点"))notice=bridge.BuyCamera();
@@ -268,6 +270,8 @@ namespace ProbablyLegal
         }
     }
 }
+
+
 
 
 

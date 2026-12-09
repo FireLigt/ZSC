@@ -8,8 +8,8 @@ namespace ProbablyLegal {
     }
     public static class JudicialServices {
         public static SelfCase Open(TradeEvidence trade,int day) {
-            if(trade==null || !trade.recorded || !trade.stolen)return null;
-            return new SelfCase{tradeId=trade.id,filedDay=day,dueDay=day+2};
+            if(trade==null || (!trade.recorded && !trade.covertRecorded) || !trade.stolen)return null;
+            return new SelfCase{tradeId=trade.id,filedDay=day+(trade.recorded?0:1),dueDay=day+(trade.recorded?2:3)};
         }
         public static int Resolve(SelfCase charge,TradeEvidence trade,string article,bool accept,bool deadline) {
             if(charge==null || trade==null || charge.settled || charge.tradeId!=trade.id)return -1;
@@ -26,3 +26,4 @@ namespace ProbablyLegal {
         }
     }
 }
+

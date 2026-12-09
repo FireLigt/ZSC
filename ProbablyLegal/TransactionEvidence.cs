@@ -4,7 +4,7 @@ namespace ProbablyLegal {
     [Serializable] public sealed class TradeEvidence {
         public string id, dossier, item, direction;
         public int itemId, credits, contrabandLevel;
-        public bool stolen, knownBefore, recorded;
+        public bool stolen, knownBefore, recorded, covertRecorded;
         public string G02 { get { return !stolen ? "NotEstablished" : knownBefore ? "Established" : "Unknown"; } }
     }
     [Serializable] public sealed class RecordingEvidence {
@@ -56,5 +56,6 @@ namespace ProbablyLegal {
         public bool Upgrade() { if(recording || capacity>=10)return false; capacity++;return true; }
     }
 }
+
 
 
