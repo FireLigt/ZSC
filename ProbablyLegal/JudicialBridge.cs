@@ -12,6 +12,9 @@ namespace ProbablyLegal {
         public List<Dossier> dossiers=new List<Dossier>();
         public List<TradeEvidence> trades=new List<TradeEvidence>();
         public List<SelfCase> selfCases=new List<SelfCase>();
+        public List<AidCase> aidCases=new List<AidCase>();
+        public List<string> ownedBooks=new List<string>();
+        public bool eleanorBailAid;
         public int lastProtectionClaimDay=-1;
         public List<int> knownStolenItems=new List<int>();
         public List<RecordingEvidence> clips=new List<RecordingEvidence>();
@@ -23,22 +26,26 @@ namespace ProbablyLegal {
         private string run;
         private StoreClientInstance visit;
         private StoreClient client;
-        private Dossier active;
+        private Dossier active; private string selectedAid;
         private readonly HashSet<int> inspectedStolen=new HashSet<int>();
         private void Detach() { if(client!=null){client.onItemSold-=PlayerBought;client.onItemBought-=PlayerSold;client.onCaptureAction-=NativeCaptured;} client=null; inspectedStolen.Clear(); }
         
         private void Start() { ModHook.OnGameLoadedLate += ResetRun; }
         private void OnDestroy() { ModHook.OnGameLoadedLate -= ResetRun; Detach(); }
-        private void ResetRun() { Detach(); run=null; visit=null; active=null; }
+        private void ResetRun() { selectedAid=null; Detach(); run=null; visit=null; active=null; }
         public JudicialState State { get { return state; } }
         public Dossier Current { get { return active; } }
+        public bool HasClient { get { return client!=null; } }
+        public AidCase CurrentAid { get { return active==null?null:state.aidCases.Find(x=>x.dossier==active.id); } }
+        public void SelectAid(string id) { selectedAid=id; }
+        private AidCase DefenseAid { get { return selectedAid==null?CurrentAid:state.aidCases.Find(x=>x.id==selectedAid && x.status=="open"); } }
         public string LastMessage { get; private set; } = "";
         private void Update() {
-            if (!PlayerStore.HasInstance || PlayerStore.Instance == null) { Detach(); run=null; visit=null; active=null; return; }
+            if (!PlayerStore.HasInstance || PlayerStore.Instance == null) { selectedAid=null; Detach(); run=null; visit=null; active=null; return; }
             var store=PlayerStore.Instance;
             if(string.IsNullOrEmpty(store.runID))return;
             if(run!=store.runID) {
-                Detach(); run=store.runID; visit=null; active=null;
+                selectedAid=null; Detach(); run=store.runID; visit=null; active=null;
                 var json=ModHelper.GetModData(ModId,"judicial.v1","");
                 state=new JudicialState();
                 if(!string.IsNullOrEmpty(json)) {
@@ -46,8 +53,8 @@ namespace ProbablyLegal {
                     catch(ArgumentException) {LastMessage="司法档案无法读取；使用空档案。";}
                 }
             }
-            if(state.selfCases==null)state.selfCases=new List<SelfCase>(); if(state.knownStolenItems==null)state.knownStolenItems=new List<int>(); if(state.camera==null)state.camera=new JudicialCamera(); if(state.trades==null)state.trades=new List<TradeEvidence>(); if(state.clips==null)state.clips=new List<RecordingEvidence>();
-            SettleExpired(); var v=store.IsClientPresent()?store.currentClientInstance:null;
+            if(state.ownedBooks==null)state.ownedBooks=new List<string>(); if(state.aidCases==null)state.aidCases=new List<AidCase>(); if(state.selfCases==null)state.selfCases=new List<SelfCase>(); if(state.knownStolenItems==null)state.knownStolenItems=new List<int>(); if(state.camera==null)state.camera=new JudicialCamera(); if(state.trades==null)state.trades=new List<TradeEvidence>(); if(state.clips==null)state.clips=new List<RecordingEvidence>();
+            SettleExpired(); bool aidChanged=false; foreach(var aid in state.aidCases)if(AidRules.Expire(aid,Today()))aidChanged=true; if(aidChanged)Save(); CheckArrests(store); var v=store.IsClientPresent()?store.currentClientInstance:null;
             if(v==visit && (client!=null || v==null))return;
             if(state.camera.recording) StopCamera(); Detach(); visit=v; active=null;
             if(v!=null && store.IsClientPresent()) {client=v.GetClientBlueprint(); if(client!=null){client.onItemSold+=PlayerBought;client.onItemBought+=PlayerSold;client.onCaptureAction+=NativeCaptured;}}
@@ -116,19 +123,66 @@ namespace ProbablyLegal {
         public string Observe() {
             if(client==null)return LastMessage="当前没有可登记的原版顾客。";
             if(active==null) {
-                active=new Dossier { id=run+":"+(++state.sequence), subject=client.identifier, faction=client.clientFaction, wanted=client.isWanted, summary="柜台来访；尚未核实违法事实。" };
+                active=new Dossier { id=run+":"+(++state.sequence), subject=client.identifier, faction=client.clientFaction, day=Today(), wanted=client.isWanted, summary="柜台来访；尚未核实违法事实。" };
                 state.dossiers.Add(active);
                 Save();
             }
             return LastMessage="已登记来访案卷；通缉身份不等于定罪。";
         }
         public Verdict EvaluateCurrent(string law) { if(client==null)return Verdict.Unknown; var f=new FactSet(); if(client.clientFaction==StoreClient.FACTION_LOWER)f.AddScope("lower"); if(client.clientFaction==StoreClient.FACTION_UPPER)f.AddScope("upper"); if(client.clientFaction==StoreClient.FACTION_MIDDLE || client.clientFaction==StoreClient.FACTION_CRIME)f.AddScope("resident"); if(client.clientFaction==StoreClient.FACTION_TOURIST)f.AddScope("interstellar"); if(client.identifier!=null && client.identifier.IndexOf("iceMiner",StringComparison.OrdinalIgnoreCase)>=0)f.AddScope("labor"); f.Set("officer",client.clientFaction==StoreClient.FACTION_SECURITY); return LegalEngine.Evaluate(law,f); }
-        public string RequestAid() {
-            if(active==null)return LastMessage="请先登记来访案卷。";
-            active.summary="已登记法律援助申请；等待证据与原版剧情授权。";
-            Save(); return LastMessage="已登记法律援助申请。";
+        private void CheckArrests(PlayerStore store) {
+            var manager=store.storeClientManager;
+            if(manager==null || manager.arrestedClients==null)return;
+            bool change=false;
+            foreach(var c in state.aidCases)if(c.wanted && !c.nativeArrestObserved && manager.arrestedClients.Contains(c.subject)){c.nativeArrestObserved=true;change=true;}
+            if(change)Save();
         }
-                private int Today() { var station=StoreStation.Instance; return station==null?0:station.dayCounter; }
+        public string RequestAid() {
+            if(client==null)return LastMessage="当前没有顾客。";
+            Observe(); if(CurrentAid!=null)return LastMessage="本次来访已有援助申请。";
+            var c=AidRules.Open(active.id,client.identifier,client.isWanted,Today());
+            // Only the specific original mistaken-identity visit has an explicit identity dispute.
+            if(c.kind=="identity" && client.isWanted)c.testimony.Add("identity-dispute");
+            state.aidCases.Add(c); active.summary="已登记法律援助申请。"; Save();
+            return LastMessage="援助已登记；可补充询问并从法典引用适用条文。";
+        }
+        public string AidQuestion() {
+            var c=CurrentAid; int p=AidRules.Prompt(c,UnityEngine.Random.Range(0,3));
+            if(p<0)return LastMessage="暂无开放援助案件。";
+            string[] prompts={"你还有什么隐瞒的吗？","还有什么要补充的吗？","请从实招来，否则我无法准确给予援助。"};
+            string detail=c.kind=="identity"?"顾客声称通缉身份有误（尚未核实）。":c.kind=="eleanor"?"案卷需区分威胁、保释与证据来源。":c.kind=="serpico"?"案卷需区分贿赂、举报与执法权限。":"尚无更多已核实证词。";
+            Save();return LastMessage=prompts[p]+" "+detail;
+        }
+        public bool OwnsBook(string book) {return state.ownedBooks.Contains(book); }
+        public string BuyBook(string book) { if(string.IsNullOrEmpty(run) || Array.IndexOf(Codex.Books,book)<0 || OwnsBook(book))return LastMessage="法典不可重复购买。"; int price=book==Codex.Books[0]?100:150; if(!PlayerStore.Instance.HasCredit(price))return LastMessage="信用点不足。"; ModHelper.AddCredit(-price,false);state.ownedBooks.Add(book);Save();return LastMessage="已购买法典："+book; }
+        private bool OwnsLaw(string law) { foreach(var a in Codex.Articles)if(a.Id==law)return OwnsBook(a.Book); return false; }
+        public string NativeInquiry(string law) {
+            if(client==null)return LastMessage="没有当前顾客。";
+            var r=LegalEngine.Find(law); if(!OwnsLaw(law))return LastMessage="先购买相应法典。"; if(r==null)return LastMessage="无此法条。";
+            Observe(); var aid=CurrentAid; if(aid!=null && aid.status=="open" && !aid.testimony.Contains("knowledge-checked")) { aid.testimony.Add("knowledge-checked"); aid.knowledgeLow=client.clientFaction!=StoreClient.FACTION_SECURITY && UnityEngine.Random.Range(0,100)<35; Save(); return LastMessage="询问 "+law+"，顾客（模组补充对话）："+(aid.knowledgeLow?"我不太懂这条规定。":"我知道这条规定。")+"；法律知识不等于犯罪知情。"; } return LastMessage="询问："+law+"。目前判定："+EvaluateCurrent(law)+"；顾客的知情状态仍需证据。";
+        }
+        public string NativeSubmit(bool defense,string[] laws) {
+            if(laws==null || laws.Length==0)return LastMessage="请引用法条。"; foreach(var law in laws)if(!OwnsLaw(law))return LastMessage="先购买相应法典。";
+            if(defense) {
+                if((DefenseAid==null || DefenseAid.status!="open") && PendingSelfCase!=null) {
+                    foreach(var law in laws)if(law=="G02" || law=="G09")return SelfDefense(law);
+                    return LastMessage="没有适用于当前自辩的法条。";
+                }
+                var c=DefenseAid; if(c==null)return LastMessage="请先登记援助。";
+                foreach(var law in laws)AidRules.Cite(c,law);
+                string result=AidRules.Review(c); if(c.status!="open")selectedAid=null; Save();return LastMessage=result;
+            }
+            // The native report API is selected only for matching transaction articles.
+            bool relevant=false;
+            foreach(var law in laws)if((law=="G02" && client!=null && client.IsSellingStolen()) || (law=="G04" && client!=null && client.IsSellingContraband()))relevant=true;
+            return relevant?ReportCurrent():LastMessage="当前证据不能支持所选指控。";
+        }
+        public string NativeBluff(string law) { if(!OwnsLaw(law))return LastMessage="先购买相应法典。";
+            var c=DefenseAid;
+            bool ok=AidRules.Bluff(c,law,UnityEngine.Random.Range(0,100));
+            Save();return LastMessage=ok?"对方接受延期一天；事实不变。":"未证明对方法律知识不足，狡辩无效。";
+        }
+        private int Today() { var station=StoreStation.Instance; return station==null?0:station.dayCounter; }
         public SelfCase PendingSelfCase { get { return state.selfCases.Find(x=>!x.settled); } }
         private void SettleExpired() {
             int day=Today(); foreach(var charge in state.selfCases)if(!charge.settled && day>=charge.dueDay)SettleCase(charge,null,true,true);
@@ -152,6 +206,7 @@ namespace ProbablyLegal {
             state.lastProtectionClaimDay=store.lastTheftDay; ModHelper.AddCredit(cash,false); Save();
             return LastMessage="司法部损失援助："+cash+" 信用点。";
         }
+        public string ClaimEleanorBailAid() { if(client==null || client.identifier!="eleanorBailOfficer" || state.reputation<40 || state.eleanorBailAid)return LastMessage="当前不符合保释援助条件。"; state.eleanorBailAid=true; ModHelper.AddCredit(500,false);Save();return LastMessage="司法部拨付500信用点保释援助；请在原版对话中选择支付保释金。"; }
         public string ProtectionStatus() {
             if(state.reputation>=100)return "司法保护：盗窃损失75%，上限2500。重大剧情待接入。";
             if(state.reputation>=40)return "司法保护：盗窃损失50%，上限1000。";
@@ -163,6 +218,11 @@ namespace ProbablyLegal {
         }
     }
 }
+
+
+
+
+
 
 
 

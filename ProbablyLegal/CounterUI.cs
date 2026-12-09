@@ -9,7 +9,7 @@ namespace ProbablyLegal
         private PumpCase current; private CameraLedger camera = new CameraLedger();
         private bool visible;
         private string pendingArticle; private bool defenseMode;
-        private int tab;
+        private int tab; private int mainTab; private Vector2 nativeScroll; private string nativePending; private bool nativeDefense; private int nativeBook; private readonly List<string> nativeSelected=new List<string>();
         private int book;
         private int windowId;
         private int caseNumber;
@@ -56,7 +56,7 @@ namespace ProbablyLegal
             if (SceneManager.GetActiveScene().name != "InventoryScene") return;
             if (!visible)
             {
-                string text = current != null && current.Recording ? "● 上传中 · F7" : "司法部 · F7";
+                var real = GetComponent<JudicialBridge>(); string text = (real != null && real.State.camera.recording) || (current != null && current.Recording) ? "● 上传中 · F7" : "司法部 · F7";
                 if (GUI.Button(new Rect(8, Screen.height - 44, 112, 36), text)) ToggleWindow();
                 return;
             }
@@ -74,18 +74,22 @@ namespace ProbablyLegal
             if (GUILayout.Button("收起  F7", GUILayout.Width(90))) ToggleWindow();
             GUILayout.EndHorizontal();
             var bridge = GetComponent<JudicialBridge>();
-            if (bridge != null) {
+            mainTab=GUILayout.Toolbar(mainTab,new[]{"原版柜台","原版法典","原版案卷","独立演练"});
+            nativeScroll=GUILayout.BeginScrollView(nativeScroll);
+            if(mainTab==1 && bridge!=null) DrawNativeCodex(bridge); else if(mainTab==2 && bridge!=null) DrawNativeDossiers(bridge);
+            else if (mainTab==0 && bridge != null) {
                 GUILayout.Label("原版案卷：" + bridge.State.dossiers.Count + " · " + bridge.ProtectionStatus());
                 if (GUILayout.Button("登记当前原版顾客")) notice = bridge.Observe();
                 GUILayout.Label("原版监察：电量 "+bridge.State.camera.battery+" | 档案 "+bridge.State.camera.pending.Count+"/"+bridge.State.camera.capacity+" | 交易 "+bridge.State.trades.Count);
                 if (GUILayout.Button("核查原版柜台赃物")) notice=bridge.InspectOffer();
                 if (GUILayout.Button("司法交易自辩审查")) notice=bridge.AuditTrades();
                 if (bridge.State.reputation>=40 && GUILayout.Button("申请司法部盗窃损失援助"))notice=bridge.ClaimProtection();
+                if(bridge.State.reputation>=40 && bridge.Current!=null && bridge.Current.subject=="eleanorBailOfficer" && !bridge.State.eleanorBailAid && GUILayout.Button("申请埃莉诺保释援助"))notice=bridge.ClaimEleanorBailAid();
                 if(bridge.PendingSelfCase!=null) {
                     GUILayout.Label("待处理自辩案件 · 截止第 "+bridge.PendingSelfCase.dueDay+" 日");
                     GUILayout.BeginHorizontal();
-                    if(GUILayout.Button("G02 指出知情证据不足"))notice=bridge.SelfDefense("G02");
-                    if(GUILayout.Button("G09 要求审查证据"))notice=bridge.SelfDefense("G09");
+                    if(bridge.OwnsBook("通用法") && GUILayout.Button("G02 指出知情证据不足"))notice=bridge.SelfDefense("G02");
+                    if(bridge.OwnsBook("通用法") && GUILayout.Button("G09 要求审查证据"))notice=bridge.SelfDefense("G09");
                     if(GUILayout.Button("接受裁定"))notice=bridge.SelfDefense(null,true);
                     GUILayout.EndHorizontal();
                 }
@@ -99,17 +103,17 @@ namespace ProbablyLegal
                     GUILayout.EndHorizontal();
                 }
                 if (GUILayout.Button("登记法律援助申请")) notice = bridge.RequestAid();
+                if(bridge.CurrentAid!=null && GUILayout.Button("法律援助：补充询问"))notice=bridge.AidQuestion();
                 if (bridge.Current != null) GUILayout.Label("当前案卷：" + bridge.Current.subject + " · " + bridge.Current.summary);
                 if (current == null && !string.IsNullOrEmpty(notice)) GUILayout.Label(notice);
             }
-            if (current == null)
+            if (mainTab==3 && current == null)
             {
                 GUILayout.Label("接待一位出手旧泵的顾客，核对来历，再决定买下、举报或替他辩护。");
                 if (GUILayout.Button("接待冰矿工")) NewCase(false);
                 if (GUILayout.Button("接待治安部人员")) NewCase(true);
             }
-            else
-            {
+            else if(mainTab==3 && current!=null) {
                 GUILayout.Label(string.Format("第 {0} 案   信用点 {1}   司法部声望 {2}   电量 {3:0.0}",
                     caseNumber, current.Credits, current.Reputation, current.Battery));
                 GUILayout.Label("录像容量 " + camera.Pending + "/" + current.CameraCapacity + " · 电子元件 " + current.Components); if (!current.Recording && camera.Pending > 0 && GUILayout.Button("提交录像批次")) notice = current.Act("upload");
@@ -128,9 +132,45 @@ namespace ProbablyLegal
                 GUILayout.EndScrollView();
                 GUILayout.Box(notice, GUILayout.ExpandWidth(true));
             }
+            GUILayout.EndScrollView(); if(mainTab!=3)GUILayout.Box(notice,GUILayout.ExpandWidth(true));
             GUI.DragWindow(new Rect(0, 0, window.width, 22));
         }
 
+        private void DrawNativeCodex(JudicialBridge bridge) {
+            bool next=GUILayout.Toggle(nativeDefense,"辩护 / 自辩");
+            if(next!=nativeDefense){nativeDefense=next;nativeSelected.Clear();nativePending=null;}
+            nativeBook=GUILayout.SelectionGrid(nativeBook,Codex.Books,3);
+            if(!bridge.OwnsBook(Codex.Books[nativeBook])) { GUILayout.Label("未拥有该法典 · 可购买后引用。"); if(GUILayout.Button("购买法典 · "+(nativeBook==0?100:150)+"信用点"))notice=bridge.BuyBook(Codex.Books[nativeBook]); return; }
+            foreach(var article in Codex.Articles) {
+                if(article.Book!=Codex.Books[nativeBook])continue;
+                if(GUILayout.Button((nativeSelected.Contains(article.Id)?"✓ ":"")+article.Id+" "+article.Title)){
+                    if(nativeSelected.Contains(article.Id))nativeSelected.Remove(article.Id);else nativePending=article.Id;
+                }
+                GUILayout.Label(article.Text);
+                if(nativePending==article.Id) {
+                    GUILayout.BeginHorizontal();
+                    if(GUILayout.Button(nativeDefense?"指出":"询问")) {
+                        if(nativeDefense)nativeSelected.Add(article.Id);else notice=bridge.NativeInquiry(article.Id);
+                        nativePending=null;
+                    }
+                    if(GUILayout.Button(nativeDefense?"狡辩":"确认")){
+                        if(nativeDefense)notice=bridge.NativeBluff(article.Id);else if(!nativeSelected.Contains(article.Id))nativeSelected.Add(article.Id);
+                        nativePending=null;
+                    }
+                    GUILayout.EndHorizontal();
+                }
+            }
+            GUILayout.Label("引用："+string.Join("、",nativeSelected.ToArray()));
+            if(GUILayout.Button(nativeDefense?"提交辩护":"提交指控")){notice=bridge.NativeSubmit(nativeDefense,nativeSelected.ToArray());nativeSelected.Clear();}
+        }
+        private void DrawNativeDossiers(JudicialBridge bridge) {
+            GUILayout.Label("原版司法声望："+bridge.State.reputation+" | 案卷 "+bridge.State.dossiers.Count);
+            foreach(var c in bridge.State.aidCases) {
+                GUILayout.Label(c.subject+" · "+c.status+(c.nativeArrestObserved?" · 原版逮捕记录":"")+" · "+c.outcome);
+                if(c.status=="open" && GUILayout.Button("选择案件："+c.subject)){bridge.SelectAid(c.id);mainTab=1;nativeDefense=true;nativePending=null;nativeSelected.Clear();}
+            }
+            foreach(var d in bridge.State.dossiers)GUILayout.Label("第"+d.day+"日 "+d.subject+" · "+d.summary);
+        }
         private void NewCase(bool officer)
         {
             current = new PumpCase(Random.Range(0, 3), officer, camera);
@@ -221,6 +261,8 @@ namespace ProbablyLegal
         }
     }
 }
+
+
 
 
 

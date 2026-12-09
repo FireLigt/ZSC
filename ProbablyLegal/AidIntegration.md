@@ -1,0 +1,7 @@
+# V0.3.4 native codex and aid
+- Separate original counter/codex/dossier tabs, no training case required. In-save virtual codex licences: General 100, other five 150, actual native credits, repeat purchase blocked. Not physical inventory items.
+- Native legal clicks: inquiry/confirm, point out/bluff, multi-article selection. Only owned law books can be cited. Current purchase and sale reporting remains native transaction referral, not proof of seller intent or permit absence.
+- Aid record for current original customer, fixed three nonrepeating random prompts, explicit mod-added knowledge response for consultation (non-officer 35% low knowledge once). One bluff attempt, 35% success if low knowledge, shifts aid hearing deadline by one day. Does not change facts or vanilla dialogue branch.
+- Persistent aid cases, two-day deadline, historical case select, native arrestedClients observation. Native wanted4 identity dispute is testimony, not established innocence; special Eleanor/Serpico identifiers route to separate review. Does not simulate external arrests or release original NPCs yet.
+- Eleanor native bail officer exact id eleanorBailOfficer and native bail amount 500 from actual CreateEleanorBailOfficer IL. At judicial reputation 40, once per run, grant 500 credits during this visit; player still must choose native pay option. This grant is not an escrow; player may retain it. No Serpico ending modified.
+- Actual game install and runtime verification remain blocked by workspace restrictions. Compile/scan and tests are not runtime proof.
