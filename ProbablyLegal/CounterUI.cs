@@ -103,6 +103,7 @@ namespace ProbablyLegal
                     if(GUILayout.Button("一次性电池充电"))notice=bridge.RechargeCamera();
                     GUILayout.EndHorizontal();
                 }
+                if(bridge.HasClient && bridge.OwnsBook("通用法")) { GUILayout.Label("G02 · 来源质询（每种话术每次来访限一次）"); if(GUILayout.Button("这东西从哪里来的？"))notice=bridge.QuestionOrigin(0); if(GUILayout.Button("原来的主人同意你出售吗？"))notice=bridge.QuestionOrigin(1); if(GUILayout.Button("如果查到原主，你能解释吗？"))notice=bridge.QuestionOrigin(2); }
                 if (GUILayout.Button("登记法律援助申请")) notice = bridge.RequestAid();
                 if(bridge.CurrentAid!=null && GUILayout.Button("法律援助：补充询问"))notice=bridge.AidQuestion();
                 if (bridge.Current != null) GUILayout.Label("当前案卷：" + bridge.Current.subject + " · " + bridge.Current.summary);

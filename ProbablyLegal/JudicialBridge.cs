@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ProbablyLegal {
     [Serializable] public sealed class Dossier {
         public string id, subject, faction, summary;
-        public int day;
+        public int day; public QuestionRecord questions=new QuestionRecord(); public List<int> admittedItemIds=new List<int>();
         public bool wanted, reported, resolved, knowledgeChecked, knowledgeLow;
     }
     [Serializable] public sealed class JudicialState {
@@ -82,6 +82,7 @@ namespace ProbablyLegal {
                 var charge=JudicialServices.Open(trade,Today()); if(charge!=null)state.selfCases.Add(charge);
                 // Record only demonstrated player knowledge; seller intent and permits remain unknown.
                 if(trade.recorded && stolen && trade.knownBefore)state.camera.Capture(active.id,trade.id,true);
+                if(direction=="purchase" && trade.recorded && stolen && !active.reported && active.questions!=null && active.questions.recordedAdmission && active.admittedItemIds!=null && active.admittedItemIds.Contains(item.uniqueId) && state.camera.CaptureConfirmedCustomer(active.id,trade.contrabandLevel,client.clientFaction==StoreClient.FACTION_SECURITY)){active.reported=true;active.summary="已录得知情证词及同一物品的完成交易；买卖双方责任分别审查。";}
                 Save();
             } catch(Exception) { LastMessage="交易证据登记失败；原版交易不受影响。"; }
         }
@@ -172,6 +173,18 @@ namespace ProbablyLegal {
         public bool OwnsBook(string book) {return state.ownedBooks.Contains(book); }
         public string BuyBook(string book) { if(string.IsNullOrEmpty(run) || Array.IndexOf(Codex.Books,book)<0 || OwnsBook(book))return LastMessage="法典不可重复购买。"; int price=book==Codex.Books[0]?100:150; if(!PlayerStore.Instance.HasCredit(price))return LastMessage="信用点不足。"; ModHelper.AddCredit(-price,false);state.ownedBooks.Add(book);Save();return LastMessage="已购买法典："+book; }
         private bool OwnsLaw(string law) { foreach(var a in Codex.Articles)if(a.Id==law)return OwnsBook(a.Book); return false; }
+        public string QuestionOrigin(int approach) {
+            if(client==null || !OwnsLaw("G02"))return LastMessage="需要当前顾客及通用法。";
+            Observe(); if(active.questions==null)active.questions=new QuestionRecord();
+            if(!active.knowledgeChecked){active.knowledgeChecked=true;active.knowledgeLow=client.clientFaction!=StoreClient.FACTION_SECURITY && UnityEngine.Random.Range(0,100)<35;}
+            int result=QuestionRules.Ask(active.questions,approach,client.IsSellingStolen(),active.knowledgeLow,state.camera.recording,UnityEngine.Random.Range(0,100));
+            if(result<0)return LastMessage="本次来访已问过这类问题。";
+            if(result==1){InspectOffer(); if(active.admittedItemIds==null)active.admittedItemIds=new List<int>(); if(EmporiumEntry.Instance!=null)foreach(var item in EmporiumEntry.Instance.GetAllNonOwnedItem())if(item!=null && StolenHelper.IsStolenItem(item) && !active.admittedItemIds.Contains(item.uniqueId))active.admittedItemIds.Add(item.uniqueId); active.summary="模组补充证词：顾客承认知悉赃物来源；尚未证明完成交易。";}
+            Save();
+            if(result==1)return LastMessage="顾客：好吧，我知道那些东西不是合法得来的。（模组证词；"+(active.questions.recordedAdmission?"开启监察时取得":"未录像")+"）";
+            if(result==2)return LastMessage="顾客：我刚才已经说过了。";
+            return LastMessage="顾客：我没有更多可以说的。";
+        }
         public string NativeInquiry(string law) {
             if(client==null)return LastMessage="没有当前顾客。";
             var r=LegalEngine.Find(law); if(!OwnsLaw(law))return LastMessage="先购买相应法典。"; if(r==null)return LastMessage="无此法条。";
