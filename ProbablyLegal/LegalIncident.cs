@@ -24,14 +24,16 @@ namespace ProbablyLegal {
             return result;
         }
         public static LegalIncident RecordedRelief(string dossier){var i=new LegalIncident{id=dossier+":L04",dossier=dossier};i.scopes.Add("lower");i.Add("reliefProperty",true,"recorded-admission");i.Add("unauthorizedTradeOrTaking",true,"recorded-admission");return i;}
+        public static LegalIncident RecordedTrade(string dossier,string tradeId,bool officer){var i=new LegalIncident{id=dossier+":G02:"+tradeId,dossier=dossier,officer=officer};i.Add("trade",true,tradeId);i.Add("stolen",true,tradeId);i.Add("knowledge",true,"recorded-seller-admission:"+tradeId);return i;}
         public static LegalIncident RecordedBribery(string dossier){var i=new LegalIncident{id=dossier+":G06",dossier=dossier,officer=true};i.Add("privateBenefit",true,"recorded-solicitation");i.Add("improperOfficialFavor",true,"recorded-solicitation");i.Add("lawfulFee",false,"recorded-solicitation");return i;}
         public int Decide(IEnumerable<string> cited){
             if(sealedCase || cited==null)return 0;
             var evidence=EvaluateFacts();int tier=0;
-            foreach(var id in cited){if(LegalEngine.Evaluate(id,evidence)!=Verdict.Established || accepted.Contains(id))continue;accepted.Add(id);tier=Math.Max(tier,LawPolicy.Find(id).Tier);}
+            foreach(var id in cited){if(LegalEngine.Evaluate(id,evidence)!=Verdict.Established || accepted.Contains(id))continue; var policy=LawPolicy.Find(id);if(policy==null || policy.Tier<=0)continue;accepted.Add(id);tier=Math.Max(tier,policy.Tier);}
             if(tier>0)sealedCase=true;
             return tier;
         }
     }
 }
+
 
