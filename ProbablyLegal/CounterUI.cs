@@ -80,6 +80,15 @@ namespace ProbablyLegal
                 GUILayout.Label("原版监察：电量 "+bridge.State.camera.battery+" | 档案 "+bridge.State.camera.pending.Count+"/"+bridge.State.camera.capacity+" | 交易 "+bridge.State.trades.Count);
                 if (GUILayout.Button("核查原版柜台赃物")) notice=bridge.InspectOffer();
                 if (GUILayout.Button("司法交易自辩审查")) notice=bridge.AuditTrades();
+                if (bridge.State.reputation>=40 && GUILayout.Button("申请司法部盗窃损失援助"))notice=bridge.ClaimProtection();
+                if(bridge.PendingSelfCase!=null) {
+                    GUILayout.Label("待处理自辩案件 · 截止第 "+bridge.PendingSelfCase.dueDay+" 日");
+                    GUILayout.BeginHorizontal();
+                    if(GUILayout.Button("G02 指出知情证据不足"))notice=bridge.SelfDefense("G02");
+                    if(GUILayout.Button("G09 要求审查证据"))notice=bridge.SelfDefense("G09");
+                    if(GUILayout.Button("接受裁定"))notice=bridge.SelfDefense(null,true);
+                    GUILayout.EndHorizontal();
+                }
                 if (GUILayout.Button(bridge.State.camera.recording?"关闭原版监察":"开启原版监察")) notice=bridge.State.camera.recording?bridge.StopCamera():bridge.StartCamera();
                 if (bridge.State.camera.recording && GUILayout.Button("提交当前顾客交易举报")) notice=bridge.ReportCurrent();
                 if (!bridge.State.camera.recording && GUILayout.Button("归档原版监察录像")) notice=bridge.SubmitClips();
@@ -212,6 +221,7 @@ namespace ProbablyLegal
         }
     }
 }
+
 
 
 

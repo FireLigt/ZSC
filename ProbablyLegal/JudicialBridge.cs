@@ -11,6 +11,8 @@ namespace ProbablyLegal {
         public int schema=1, reputation, battery=100, capacity=1, components=2, sequence;
         public List<Dossier> dossiers=new List<Dossier>();
         public List<TradeEvidence> trades=new List<TradeEvidence>();
+        public List<SelfCase> selfCases=new List<SelfCase>();
+        public int lastProtectionClaimDay=-1;
         public List<int> knownStolenItems=new List<int>();
         public List<RecordingEvidence> clips=new List<RecordingEvidence>();
         public JudicialCamera camera=new JudicialCamera();
@@ -44,8 +46,8 @@ namespace ProbablyLegal {
                     catch(ArgumentException) {LastMessage="司法档案无法读取；使用空档案。";}
                 }
             }
-            if(state.knownStolenItems==null)state.knownStolenItems=new List<int>(); if(state.camera==null)state.camera=new JudicialCamera(); if(state.trades==null)state.trades=new List<TradeEvidence>(); if(state.clips==null)state.clips=new List<RecordingEvidence>();
-            var v=store.IsClientPresent()?store.currentClientInstance:null;
+            if(state.selfCases==null)state.selfCases=new List<SelfCase>(); if(state.knownStolenItems==null)state.knownStolenItems=new List<int>(); if(state.camera==null)state.camera=new JudicialCamera(); if(state.trades==null)state.trades=new List<TradeEvidence>(); if(state.clips==null)state.clips=new List<RecordingEvidence>();
+            SettleExpired(); var v=store.IsClientPresent()?store.currentClientInstance:null;
             if(v==visit && (client!=null || v==null))return;
             if(state.camera.recording) StopCamera(); Detach(); visit=v; active=null;
             if(v!=null && store.IsClientPresent()) {client=v.GetClientBlueprint(); if(client!=null){client.onItemSold+=PlayerBought;client.onItemBought+=PlayerSold;client.onCaptureAction+=NativeCaptured;}}
@@ -64,6 +66,7 @@ namespace ProbablyLegal {
                 Observe(); bool stolen=StolenHelper.IsStolenItem(item);
                 var trade=new TradeEvidence{id=run+":trade:"+(++state.sequence),dossier=active.id,item=item.identifier,itemId=item.uniqueId,credits=price,direction=direction,stolen=stolen,contrabandLevel=ContrabandHelper.GetContrabandLevelInInt(item),knownBefore=inspectedStolen.Contains(item.uniqueId) || state.knownStolenItems.Contains(item.uniqueId),recorded=state.camera.recording};
                 state.trades.Add(trade);
+                var charge=JudicialServices.Open(trade,Today()); if(charge!=null)state.selfCases.Add(charge);
                 // Record only demonstrated player knowledge; seller intent and permits remain unknown.
                 if(trade.recorded && stolen && trade.knownBefore)state.camera.Capture(active.id,trade.id,true);
                 Save();
@@ -125,9 +128,33 @@ namespace ProbablyLegal {
             active.summary="已登记法律援助申请；等待证据与原版剧情授权。";
             Save(); return LastMessage="已登记法律援助申请。";
         }
+                private int Today() { var station=StoreStation.Instance; return station==null?0:station.dayCounter; }
+        public SelfCase PendingSelfCase { get { return state.selfCases.Find(x=>!x.settled); } }
+        private void SettleExpired() {
+            int day=Today(); foreach(var charge in state.selfCases)if(!charge.settled && day>=charge.dueDay)SettleCase(charge,null,true,true);
+        }
+        private string SettleCase(SelfCase charge,string article,bool accept,bool deadline) {
+            var trade=state.trades.Find(x=>x.id==charge.tradeId);
+            int fine=JudicialServices.Resolve(charge,trade,article,accept,deadline);
+            if(fine<0)return LastMessage="法条不适用或案件已结。";
+            if(fine>0){ModHelper.AddCredit(-fine,false);state.reputation-=4;}
+            Save(); return LastMessage=charge.outcome;
+        }
+        public string SelfDefense(string article,bool accept=false) {
+            var charge=PendingSelfCase; if(charge==null)return LastMessage="暂无待处理自辩案件。";
+            return SettleCase(charge,article,accept,false);
+        }
+        public string ClaimProtection() {
+            if(string.IsNullOrEmpty(run) || !PlayerStore.HasInstance)return LastMessage="未加载店铺。";
+            var store=PlayerStore.Instance;
+            int cash=JudicialServices.ProtectionGrant(state.reputation,store.lastTheftDay,store.lastTheftValue,Today(),state.lastProtectionClaimDay);
+            if(cash<=0)return LastMessage="没有符合条件的近期盗窃损失，或已申领。";
+            state.lastProtectionClaimDay=store.lastTheftDay; ModHelper.AddCredit(cash,false); Save();
+            return LastMessage="司法部损失援助："+cash+" 信用点。";
+        }
         public string ProtectionStatus() {
-            if(state.reputation>=100)return "司法协作资格：可申请重大事件审查（待剧情连接）。";
-            if(state.reputation>=40)return "司法协作资格：可申请紧急保护（待事件连接）。";
+            if(state.reputation>=100)return "司法保护：盗窃损失75%，上限2500。重大剧情待接入。";
+            if(state.reputation>=40)return "司法保护：盗窃损失50%，上限1000。";
             return "司法协作资格：基础法律咨询。";
         }
         private void Save() {
@@ -136,6 +163,8 @@ namespace ProbablyLegal {
         }
     }
 }
+
+
 
 
 

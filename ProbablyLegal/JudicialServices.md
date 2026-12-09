@@ -1,0 +1,5 @@
+# V0.3.3 self-defense and judicial support
+- Recorded stolen trades open individual G02 self-case, even when knowledge is unknown. Off-camera trades remain in audit history without automatic proceedings. Pointing to G02/G09 or accepting judgment reviews the same immutable evidence. Unknown knowledge dismisses; demonstrated prior knowledge receives 150 mod fine and -4 judicial reputation. Two-day deadline uses StoreStation.dayCounter (the same clock native StealItem uses).
+- No actual vanilla arrest or fine reversal. No fabricated procedural defense and no automatic conviction from possession alone. Existing training bluff remains separate.
+- Judicial protection: reputation >=40 reimburses 50% of latest native theft value, capped 1000; >=100 reimburses 75%, cap 2500. Only within three days and once per recorded theft day. This is supplemental relief, not blanket immunity or native insurance replacement. Theft losses on same day share claim prevention.
+- Persistence: per-run self cases and latest protection claim day saved alongside trade state. Actual in-game save/reload and native theft reimbursement remain untested.
