@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ProbablyLegal {
     [Serializable] public sealed class Dossier {
         public string id, subject, faction, summary;
-        public int day; public int covertKind; public bool covertAsked; public CustomerKnowledge knowledge; public QuestionRecord questions=new QuestionRecord(); public List<int> admittedItemIds=new List<int>();
+        public int day; public int covertKind; public bool covertAsked; public string disputeItem; public int disputeId; public bool disputeAttempted, disputeAccepted; public CustomerKnowledge knowledge; public QuestionRecord questions=new QuestionRecord(); public List<int> admittedItemIds=new List<int>();
         public bool wanted, reported, resolved, knowledgeChecked, knowledgeLow;
     }
     [Serializable] public sealed class JudicialState {
@@ -29,8 +29,10 @@ namespace ProbablyLegal {
         private StoreClient client;
         private Dossier active; private string selectedAid; private string selectedWanted; private string selectedSelf;
         private Func<ItemFeature,StoreClient,bool> originalExposure, knowledgeExposure;
+        private string temporaryRefusal; private readonly HashSet<int> seenDisputes=new HashSet<int>(); 
+        private void ReleaseDispute() { if(client!=null && temporaryRefusal!=null && client.clientBlackIdList!=null)client.clientBlackIdList.Remove(temporaryRefusal); temporaryRefusal=null; }
         private readonly HashSet<int> inspectedStolen=new HashSet<int>();
-        private void Detach() { if(client!=null){if(knowledgeExposure!=null && client.canClientExposeFeature==knowledgeExposure)client.canClientExposeFeature=originalExposure;client.onItemSold-=PlayerBought;client.onItemBought-=PlayerSold;client.onCaptureAction-=NativeCaptured;} client=null; originalExposure=null;knowledgeExposure=null; inspectedStolen.Clear(); }
+        private void Detach() { if(client!=null){ReleaseDispute();client.onItemAddedToCounters-=DisputeOffer;if(knowledgeExposure!=null && client.canClientExposeFeature==knowledgeExposure)client.canClientExposeFeature=originalExposure;client.onItemSold-=PlayerBought;client.onItemBought-=PlayerSold;client.onCaptureAction-=NativeCaptured;} client=null; originalExposure=null;knowledgeExposure=null; inspectedStolen.Clear(); seenDisputes.Clear(); }
         
         private void Start() { ModHook.OnGameLoadedLate += ResetRun; }
         private void OnDestroy() { ModHook.OnGameLoadedLate -= ResetRun; Detach(); }
@@ -64,13 +66,37 @@ namespace ProbablyLegal {
             if(v==visit && (client!=null || v==null))return;
             // Recording is manually controlled across visits; capacity limits retained customer clips.
             Detach(); visit=v; active=null;
-            if(v!=null && store.IsClientPresent()) {client=v.GetClientBlueprint(); if(client!=null){client.onItemSold+=PlayerBought;client.onItemBought+=PlayerSold;client.onCaptureAction+=NativeCaptured; if(client.isWanted)RegisterWanted(); Observe(); AttachKnowledgeExposure();}}
+            if(v!=null && store.IsClientPresent()) {client=v.GetClientBlueprint(); if(client!=null){client.onItemSold+=PlayerBought;client.onItemBought+=PlayerSold;client.onCaptureAction+=NativeCaptured; if(client.isWanted)RegisterWanted(); Observe(); AttachKnowledgeExposure(); client.onItemAddedToCounters+=DisputeOffer;}}
         }
                 public string AuditTrades() { int established=0, unknown=0; foreach(var t in state.trades) { if(t.G02=="Established")established++; else if(t.G02=="Unknown")unknown++; } return LastMessage="自辩审查：G02构成事实 "+established+"；知情证据不足 "+unknown+"。不改变原版裁定。"; }
         public string InspectOffer() {
             if(client==null || EmporiumEntry.Instance==null)return LastMessage="没有可核查的货品。";
             int n=0; foreach(var item in EmporiumEntry.Instance.GetAllNonOwnedItem()) if(item!=null && StolenHelper.IsStolenItem(item)){inspectedStolen.Add(item.uniqueId); if(!state.knownStolenItems.Contains(item.uniqueId))state.knownStolenItems.Add(item.uniqueId);n++;}
             Save(); return LastMessage="已核查柜台赃物标记："+n+" 件；不代表卖方知情。";
+        }
+        private void DisputeOffer(GameItem item) { try { EvaluateDisputeOffer(item); } catch(Exception) { ReleaseDispute(); } }
+        private void EvaluateDisputeOffer(GameItem item) {
+            if(client==null || active==null || item==null || active.disputeItem!=null || client.isWanted || client.isAug || !CustomerKnowledge.SupportsBuyer(client.identifier) || !GeneralHelper.IsItemOwned(item) || !StolenHelper.IsStolenItem(item) || client.clientBlackIdList==null || !seenDisputes.Add(item.uniqueId))return;
+            if(!client.IsClientBuyingThisItem(item))return;
+            EnsureKnowledge();
+            var tag=item.GetTagReadonly(StolenHelper.STOLEN_VALUE_INT);
+            int heat=tag==null?0:tag.GetInt();
+            if(!GoodsDispute.Detect(active.knowledge.stolen,heat,UnityEngine.Random.Range(0,100)))return;
+            if(client.clientBlackIdList.Contains(item.identifier))return;
+            temporaryRefusal=item.identifier;client.clientBlackIdList.Add(temporaryRefusal);
+            active.disputeItem=item.identifier;active.disputeId=item.uniqueId;
+            if(!state.knownStolenItems.Contains(item.uniqueId))state.knownStolenItems.Add(item.uniqueId);
+            StoreReputation.ModCurrentClientReputation(-2,false);
+            Save();
+        }
+        public bool HasGoodsDispute { get { return client!=null && active!=null && temporaryRefusal!=null && !active.disputeAttempted; } }
+        public string DisputeDialogue { get { if(client==null || active==null || active.disputeItem==null)return ""; return active.disputeAccepted?"顾客：也许你说得对，那我就收下吧。":active.disputeAttempted?"顾客：别拿法律糊弄我，我不买。":"顾客：这是赃物！我不想趟这浑水。"; } }
+        public string BluffGoods() {
+            if(!OwnsLaw("G02") || !HasGoodsDispute)return LastMessage="需要通用法及尚未辩解的赃物争议。";
+            EnsureKnowledge();active.disputeAttempted=true;
+            active.disputeAccepted=GoodsDispute.Bluff(active.knowledge.law,UnityEngine.Random.Range(0,100));
+            if(active.disputeAccepted)ReleaseDispute();
+            Save();return LastMessage="玩家：我不知道这是赃物，你也不知道，就不构成G02。 "+DisputeDialogue;
         }
         private void PlayerBought(GameItem item,int price) { RecordTrade(item,price,"purchase"); }
         private void PlayerSold(GameItem item,int price) { RecordTrade(item,price,"sale"); }
@@ -206,7 +232,7 @@ namespace ProbablyLegal {
                 string f=client.clientFaction;
                 string group=f==StoreClient.FACTION_UPPER?"upper":f==StoreClient.FACTION_LOWER?"lower":f==StoreClient.FACTION_SECURITY?"security":f==StoreClient.FACTION_CRIME?"crime":f==StoreClient.FACTION_MIDDLE?"resident":f==StoreClient.FACTION_TOURIST?"tourist":"other";
                 active.knowledge=CustomerKnowledge.Create(group,UnityEngine.Random.Range(-20,21),UnityEngine.Random.Range(-20,21),UnityEngine.Random.Range(-20,21),UnityEngine.Random.Range(-20,21));
-                active.knowledgeLow=!active.knowledge.KnowsLaw;active.knowledgeChecked=true;Save();
+                if(active.covertKind==2)active.knowledge.law=95; active.knowledgeLow=!active.knowledge.KnowsLaw;active.knowledgeChecked=true;Save();
             }
         }
         public string QuestionOrigin(int approach) {
@@ -305,6 +331,8 @@ namespace ProbablyLegal {
         }
     }
 }
+
+
 
 
 

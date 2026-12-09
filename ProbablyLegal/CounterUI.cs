@@ -58,6 +58,7 @@ namespace ProbablyLegal
             {
                 var real = GetComponent<JudicialBridge>(); string text = (real != null && real.State.camera.recording) || (current != null && current.Recording) ? "● 上传中 · F7" : "司法部 · F7";
                 if (GUI.Button(new Rect(8, Screen.height - 44, 112, 36), text)) ToggleWindow();
+                if(real!=null && !string.IsNullOrEmpty(real.DisputeDialogue)) GUI.Box(new Rect(8,Screen.height-172,Mathf.Min(460,Screen.width-16),60),real.DisputeDialogue);
                 if(real!=null && !string.IsNullOrEmpty(real.SuspiciousDialogue)) GUI.Box(new Rect(8,Screen.height-108,Mathf.Min(460,Screen.width-16),60),real.SuspiciousDialogue);
                 return;
             }
@@ -80,6 +81,8 @@ namespace ProbablyLegal
             if(mainTab==1 && bridge!=null) DrawNativeCodex(bridge); else if(mainTab==2 && bridge!=null) DrawNativeDossiers(bridge);
             else if (mainTab==0 && bridge != null) {
                 if(!string.IsNullOrEmpty(bridge.SuspiciousDialogue)){GUILayout.Label(bridge.SuspiciousDialogue); if(bridge.OwnsBook("通用法") && GUILayout.Button("G06 · 询问是否要求私下利益"))notice=bridge.ChallengeCovert();}
+                if(!string.IsNullOrEmpty(bridge.DisputeDialogue))GUILayout.Label(bridge.DisputeDialogue);
+                if(bridge.HasGoodsDispute && bridge.OwnsBook("通用法") && GUILayout.Button("G02 · 即时狡辩"))notice=bridge.BluffGoods();
                 GUILayout.Label("原版案卷：" + bridge.State.dossiers.Count + " · " + bridge.ProtectionStatus());
                 if (GUILayout.Button("登记当前原版顾客")) notice = bridge.Observe();
                 if(!bridge.State.cameraOwned && GUILayout.Button("购买司法监察摄像头 · 400信用点"))notice=bridge.BuyCamera();
@@ -157,6 +160,7 @@ namespace ProbablyLegal
                 GUILayout.Label(article.Text);
                 if(nativePending==article.Id) {
                     GUILayout.BeginHorizontal();
+                    if(!nativeDefense && article.Id=="G02" && bridge.HasGoodsDispute && GUILayout.Button("狡辩")){notice=bridge.BluffGoods();nativePending=null;}
                     if(GUILayout.Button(nativeDefense?"指出":"询问")) {
                         if(nativeDefense)nativeSelected.Add(article.Id);else notice=bridge.NativeInquiry(article.Id);
                         nativePending=null;
@@ -270,6 +274,8 @@ namespace ProbablyLegal
         }
     }
 }
+
+
 
 
 
