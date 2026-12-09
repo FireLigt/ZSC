@@ -17,3 +17,17 @@ $t.knownBefore=$true
 Assert ($t.G02 -eq 'Established') 'recorded prior knowledge establishes G02'
 $t.stolen=$false
 Assert ($t.G02 -eq 'NotEstablished') 'legitimate goods excluded'
+$c=[ProbablyLegal.JudicialCamera]::new()
+$null=$c.Start()
+Assert ($c.CaptureConfirmedCustomer('officer',3,$true)) 'confirmed officer captured'
+Assert (-not $c.CanCapture('second')) 'capacity preflight blocks another visit'
+$null=$c.Stop()
+$archive=[Collections.Generic.List[ProbablyLegal.RecordingEvidence]]::new()
+$null=$c.Submit($archive)
+$cash=0;$rep=0
+Assert ([ProbablyLegal.JudicialRewards]::Claim($archive[0],[ref]$cash,[ref]$rep) -and $cash -eq 2000 -and $rep -eq 20) 'double officer bounty and reputation'
+Assert (-not [ProbablyLegal.JudicialRewards]::Claim($archive[0],[ref]$cash,[ref]$rep)) 'no repeated reward'
+$clip=[ProbablyLegal.RecordingEvidence]::new();$clip.submitted=$true;$clip.playerOffense=$true
+Assert (-not [ProbablyLegal.JudicialRewards]::Claim($clip,[ref]$cash,[ref]$rep)) 'self offense not reward'
+$clip.customerConfirmed=$true;$clip.submitted=$false
+Assert (-not [ProbablyLegal.JudicialRewards]::Claim($clip,[ref]$cash,[ref]$rep)) 'unsent footage not reward'

@@ -81,7 +81,14 @@ namespace ProbablyLegal
                 if (GUILayout.Button("核查原版柜台赃物")) notice=bridge.InspectOffer();
                 if (GUILayout.Button("司法交易自辩审查")) notice=bridge.AuditTrades();
                 if (GUILayout.Button(bridge.State.camera.recording?"关闭原版监察":"开启原版监察")) notice=bridge.State.camera.recording?bridge.StopCamera():bridge.StartCamera();
+                if (bridge.State.camera.recording && GUILayout.Button("提交当前顾客交易举报")) notice=bridge.ReportCurrent();
                 if (!bridge.State.camera.recording && GUILayout.Button("归档原版监察录像")) notice=bridge.SubmitClips();
+                if (!bridge.State.camera.recording) {
+                    GUILayout.BeginHorizontal();
+                    if(GUILayout.Button("电子元件升级"))notice=bridge.UpgradeCamera();
+                    if(GUILayout.Button("一次性电池充电"))notice=bridge.RechargeCamera();
+                    GUILayout.EndHorizontal();
+                }
                 if (GUILayout.Button("登记法律援助申请")) notice = bridge.RequestAid();
                 if (bridge.Current != null) GUILayout.Label("当前案卷：" + bridge.Current.subject + " · " + bridge.Current.summary);
                 if (current == null && !string.IsNullOrEmpty(notice)) GUILayout.Label(notice);
@@ -205,6 +212,7 @@ namespace ProbablyLegal
         }
     }
 }
+
 
 
 
