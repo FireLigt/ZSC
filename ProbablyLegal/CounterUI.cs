@@ -80,10 +80,12 @@ namespace ProbablyLegal
             else if (mainTab==0 && bridge != null) {
                 GUILayout.Label("原版案卷：" + bridge.State.dossiers.Count + " · " + bridge.ProtectionStatus());
                 if (GUILayout.Button("登记当前原版顾客")) notice = bridge.Observe();
+                if(!bridge.State.cameraOwned && GUILayout.Button("购买司法监察摄像头 · 400信用点"))notice=bridge.BuyCamera();
                 GUILayout.Label("原版监察：电量 "+bridge.State.camera.battery+" | 档案 "+bridge.State.camera.pending.Count+"/"+bridge.State.camera.capacity+" | 交易 "+bridge.State.trades.Count);
                 if (GUILayout.Button("核查原版柜台赃物")) notice=bridge.InspectOffer();
                 if (GUILayout.Button("司法交易自辩审查")) notice=bridge.AuditTrades();
                 if (bridge.State.reputation>=40 && GUILayout.Button("申请司法部盗窃损失援助"))notice=bridge.ClaimProtection();
+                if(bridge.State.reputation>=40 && !bridge.State.vandalismAid && GUILayout.Button("申请紧急修缮拨款"))notice=bridge.ClaimVandalismAid();
                 if(bridge.CanClaimEleanorBailAid && GUILayout.Button("申请埃莉诺保释援助"))notice=bridge.ClaimEleanorBailAid();
                 if(bridge.PendingSelfCase!=null) {
                     GUILayout.Label("待处理自辩案件 · 截止第 "+bridge.PendingSelfCase.dueDay+" 日");

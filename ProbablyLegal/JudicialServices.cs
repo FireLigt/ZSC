@@ -18,6 +18,7 @@ namespace ProbablyLegal {
             if(trade.G02!="Established") {charge.dismissed=true;charge.outcome="证据不足：未证明交易时知情。";return 0;}
             charge.outcome="G02知情交易成立：罚款150，司法声望-4。";return 150;
         }
+        public static int VandalismGrant(int reputation,bool vandalized,bool claimed) { return !vandalized || claimed || reputation<40?0:reputation>=100?600:300; }
         public static int ProtectionGrant(int reputation,int theftDay,int theftValue,int today,int lastClaimDay) {
             if(reputation<40 || theftValue<=0 || theftDay<0 || theftDay>today || today-theftDay>3 || theftDay<=lastClaimDay)return 0;
             int fraction=reputation>=100?75:50, cap=reputation>=100?2500:1000;

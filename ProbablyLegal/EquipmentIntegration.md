@@ -1,0 +1,2 @@
+# 0.3.8 — equipment and protection
+Native camera costs 400 credits and cannot be activated, charged or upgraded before purchase. Existing saves with used/upgraded cameras or archived footage retain equipment automatically. Reputation 40/100 unlocks 300/600 vandalism relief, once per run, only when the native store indicates vandalism. This is a cash grant, not prevention or reversal of damage. Runtime verification pending.

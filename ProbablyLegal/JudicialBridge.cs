@@ -15,7 +15,7 @@ namespace ProbablyLegal {
         public List<AidCase> aidCases=new List<AidCase>();
         public List<WantedProceeding> wantedCases=new List<WantedProceeding>();
         public List<string> ownedBooks=new List<string>();
-        public bool eleanorBailAid;
+        public bool eleanorBailAid, cameraOwned, vandalismAid;
         public int lastProtectionClaimDay=-1;
         public List<int> knownStolenItems=new List<int>();
         public List<RecordingEvidence> clips=new List<RecordingEvidence>();
@@ -58,7 +58,7 @@ namespace ProbablyLegal {
                     catch(ArgumentException) {LastMessage="司法档案无法读取；使用空档案。";}
                 }
             }
-            if(state.wantedCases==null)state.wantedCases=new List<WantedProceeding>(); if(state.ownedBooks==null)state.ownedBooks=new List<string>(); if(state.aidCases==null)state.aidCases=new List<AidCase>(); if(state.selfCases==null)state.selfCases=new List<SelfCase>(); if(state.knownStolenItems==null)state.knownStolenItems=new List<int>(); if(state.camera==null)state.camera=new JudicialCamera(); if(state.trades==null)state.trades=new List<TradeEvidence>(); if(state.clips==null)state.clips=new List<RecordingEvidence>();
+            if(!state.cameraOwned && state.camera!=null && (state.camera.battery<100 || state.camera.capacity>1 || state.camera.recording || (state.camera.pending!=null && state.camera.pending.Count>0) || (state.clips!=null && state.clips.Count>0))){state.cameraOwned=true;Save();} if(state.wantedCases==null)state.wantedCases=new List<WantedProceeding>(); if(state.ownedBooks==null)state.ownedBooks=new List<string>(); if(state.aidCases==null)state.aidCases=new List<AidCase>(); if(state.selfCases==null)state.selfCases=new List<SelfCase>(); if(state.knownStolenItems==null)state.knownStolenItems=new List<int>(); if(state.camera==null)state.camera=new JudicialCamera(); if(state.trades==null)state.trades=new List<TradeEvidence>(); if(state.clips==null)state.clips=new List<RecordingEvidence>();
             SettleExpired(); bool aidChanged=false; foreach(var aid in state.aidCases)if(AidRules.Expire(aid,Today()))aidChanged=true; if(aidChanged)Save(); AdvanceWanted(store); if(selectedWanted!=null && !state.wantedCases.Exists(x=>x.id==selectedWanted && x.status=="detained"))selectedWanted=null; if(selectedAid!=null && !state.aidCases.Exists(x=>x.id==selectedAid && x.status=="open"))selectedAid=null; var v=store.IsClientPresent()?store.currentClientInstance:null;
             if(v==visit && (client!=null || v==null))return;
             // Recording is manually controlled across visits; capacity limits retained customer clips.
@@ -114,17 +114,18 @@ namespace ProbablyLegal {
                 return true;
             } return false;
         }
-        public string UpgradeCamera() {
+        public string BuyCamera() { if(string.IsNullOrEmpty(run) || state.cameraOwned)return LastMessage="摄像头已拥有或店铺未加载。"; if(!PlayerStore.Instance.HasCredit(400))return LastMessage="需要400信用点。"; ModHelper.AddCredit(-400,false);state.cameraOwned=true;Save();return LastMessage="已购入司法监察摄像头。"; }
+        public string UpgradeCamera() { if(!state.cameraOwned)return LastMessage="请先购买摄像头。";
             if(string.IsNullOrEmpty(run) || state.camera.recording || state.camera.capacity>=10)return LastMessage="当前不可升级。";
             if(!ConsumeOwned("electronic1"))return LastMessage="需要一件普通电子元件。";
             state.camera.Upgrade(); Save(); return LastMessage="摄像头容量增加1。";
         }
-        public string RechargeCamera() {
+        public string RechargeCamera() { if(!state.cameraOwned)return LastMessage="请先购买摄像头。";
             if(string.IsNullOrEmpty(run) || state.camera.recording || state.camera.battery>80)return LastMessage="摄像头须关闭且至少缺20点电量。";
             if(!ConsumeOwned("battery_dis100"))return LastMessage="需要一枚一次性电池。";
             state.camera.battery=100; Save(); return LastMessage="已消耗一次性电池，电量恢复至100。";
         }
-        public string StartCamera() { if(string.IsNullOrEmpty(run))return LastMessage="需要加载店铺。"; if(!state.camera.Start())return LastMessage="电量不足或已开启。"; Save(); return LastMessage="真实交易监察已开启，消耗20电量。"; }
+        public string StartCamera() { if(!state.cameraOwned)return LastMessage="请先购买摄像头。"; if(string.IsNullOrEmpty(run))return LastMessage="需要加载店铺。"; if(!state.camera.Start())return LastMessage="电量不足或已开启。"; Save(); return LastMessage="真实交易监察已开启，消耗20电量。"; }
         public string StopCamera() { if(!state.camera.recording)return LastMessage="摄像头未开启。"; if(state.camera.Stop()){state.reputation-=2; ModHelper.AddCredit(-30,false);} Save(); return LastMessage="监察结束。"; }
         public string SubmitClips() { if(string.IsNullOrEmpty(run) || state.camera.recording)return LastMessage="请先结束录像。"; int n=state.camera.Submit(state.clips); int cash=0,rep=0; foreach(var clip in state.clips){int c,r;if(JudicialRewards.Claim(clip,out c,out r)){cash+=c;rep+=r;}} state.reputation+=rep; if(cash>0)ModHelper.AddCredit(cash,false); Save(); return LastMessage="已归档 "+n+" 段；司法奖金 "+cash+"，声望 +"+rep+"。"; }
         public string Observe() {
@@ -245,8 +246,9 @@ namespace ProbablyLegal {
         }
         public bool CanClaimEleanorBailAid { get { return client!=null && client.identifier=="eleanorBailOfficer" && state.reputation>=40 && !state.eleanorBailAid; } }
         public string ClaimEleanorBailAid() { if(client==null || client.identifier!="eleanorBailOfficer" || state.reputation<40 || state.eleanorBailAid)return LastMessage="当前不符合保释援助条件。"; state.eleanorBailAid=true; ModHelper.AddCredit(500,false);Save();return LastMessage="司法部拨付500信用点保释援助；请在原版对话中选择支付保释金。"; }
+        public string ClaimVandalismAid() { if(string.IsNullOrEmpty(run) || !PlayerStore.HasInstance)return LastMessage="未加载店铺。"; int grant=JudicialServices.VandalismGrant(state.reputation,PlayerStore.Instance.isVandalized,state.vandalismAid); if(grant<=0)return LastMessage="尚无符合条件的店铺破坏援助，或已领取。"; state.vandalismAid=true;ModHelper.AddCredit(grant,false);Save();return LastMessage="司法部紧急修缮拨款："+grant+" 信用点（每局限一次）。"; }
         public string ProtectionStatus() {
-            if(state.reputation>=100)return "司法保护：盗窃损失75%，上限2500。重大剧情待接入。";
+            if(state.reputation>=100)return "司法保护：盗窃损失75%，上限2500；破坏修缮援助600。";
             if(state.reputation>=40)return "司法保护：盗窃损失50%，上限1000。";
             return "司法协作资格：基础法律咨询。";
         }

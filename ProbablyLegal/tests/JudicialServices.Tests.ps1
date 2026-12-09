@@ -16,3 +16,9 @@ Assert ([ProbablyLegal.JudicialServices]::ProtectionGrant(40,20,3000,21,-1) -eq 
 Assert ([ProbablyLegal.JudicialServices]::ProtectionGrant(100,20,3000,21,-1) -eq 2250) 'tier two'
 Assert ([ProbablyLegal.JudicialServices]::ProtectionGrant(100,20,3000,21,20) -eq 0) 'no duplicate theft reimbursement'
 Assert ([ProbablyLegal.JudicialServices]::ProtectionGrant(100,20,3000,24,-1) -eq 0) 'expired theft loss'
+
+Assert ([ProbablyLegal.JudicialServices]::VandalismGrant(39,$true,$false) -eq 0) 'vandalism reputation threshold'
+Assert ([ProbablyLegal.JudicialServices]::VandalismGrant(40,$true,$false) -eq 300) 'vandalism tier one'
+Assert ([ProbablyLegal.JudicialServices]::VandalismGrant(100,$true,$false) -eq 600) 'vandalism tier two'
+Assert ([ProbablyLegal.JudicialServices]::VandalismGrant(100,$false,$false) -eq 0) 'no native damage no grant'
+Assert ([ProbablyLegal.JudicialServices]::VandalismGrant(100,$true,$true) -eq 0) 'one grant per run'
