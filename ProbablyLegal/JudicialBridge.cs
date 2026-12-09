@@ -18,7 +18,7 @@ namespace ProbablyLegal {
         public bool eleanorBailAid, cameraOwned, vandalismAid;
         public int lastProtectionClaimDay=-1;
         public List<int> knownStolenItems=new List<int>();
-        public List<RecordingEvidence> clips=new List<RecordingEvidence>();
+        public List<RecordingEvidence> clips=new List<RecordingEvidence>(); public List<LegalIncident> incidents=new List<LegalIncident>();
         public JudicialCamera camera=new JudicialCamera();
     }
     public sealed class JudicialBridge : MonoBehaviour {
@@ -61,7 +61,7 @@ namespace ProbablyLegal {
                     catch(ArgumentException) {LastMessage="司法档案无法读取；使用空档案。";}
                 }
             }
-            if(!state.cameraOwned && state.camera!=null && (state.camera.battery<100 || state.camera.capacity>1 || state.camera.recording || (state.camera.pending!=null && state.camera.pending.Count>0) || (state.clips!=null && state.clips.Count>0))){state.cameraOwned=true;Save();} if(state.wantedCases==null)state.wantedCases=new List<WantedProceeding>(); if(state.ownedBooks==null)state.ownedBooks=new List<string>(); if(state.aidCases==null)state.aidCases=new List<AidCase>(); if(state.selfCases==null)state.selfCases=new List<SelfCase>(); if(state.knownStolenItems==null)state.knownStolenItems=new List<int>(); if(state.camera==null)state.camera=new JudicialCamera(); if(state.trades==null)state.trades=new List<TradeEvidence>(); if(state.clips==null)state.clips=new List<RecordingEvidence>();
+            if(!state.cameraOwned && state.camera!=null && (state.camera.battery<100 || state.camera.capacity>1 || state.camera.recording || (state.camera.pending!=null && state.camera.pending.Count>0) || (state.clips!=null && state.clips.Count>0))){state.cameraOwned=true;Save();} if(state.wantedCases==null)state.wantedCases=new List<WantedProceeding>(); if(state.ownedBooks==null)state.ownedBooks=new List<string>(); if(state.aidCases==null)state.aidCases=new List<AidCase>(); if(state.selfCases==null)state.selfCases=new List<SelfCase>(); if(state.knownStolenItems==null)state.knownStolenItems=new List<int>(); if(state.camera==null)state.camera=new JudicialCamera(); if(state.camera.pending==null)state.camera.pending=new List<RecordingEvidence>(); if(state.camera.selfDossiers==null)state.camera.selfDossiers=new List<string>(); if(state.trades==null)state.trades=new List<TradeEvidence>(); if(state.clips==null)state.clips=new List<RecordingEvidence>(); if(state.incidents==null)state.incidents=new List<LegalIncident>();
             SettleExpired(); bool aidChanged=false; foreach(var aid in state.aidCases)if(AidRules.Expire(aid,Today()))aidChanged=true; if(aidChanged)Save(); AdvanceWanted(store); if(selectedWanted!=null && !state.wantedCases.Exists(x=>x.id==selectedWanted && x.status=="detained"))selectedWanted=null; if(selectedAid!=null && !state.aidCases.Exists(x=>x.id==selectedAid && x.status=="open"))selectedAid=null; var v=store.IsClientPresent()?store.currentClientInstance:null;
             if(v==visit && (client!=null || v==null))return;
             // Recording is manually controlled across visits; capacity limits retained customer clips.
@@ -169,10 +169,11 @@ namespace ProbablyLegal {
             if(active.covertKind!=2)return LastMessage="顾客：我只是想确认商品来源。";
             bool captured=CovertEvidence.CounterEvidence(active.covertKind,active.covertAsked,state.camera.recording,state.camera.CanCapture(active.id)) && !active.reported;
             active.covertAsked=true;
-            if(captured && state.camera.CaptureConfirmedCustomer(active.id,LawPolicy.Find("G06").Tier,true)){active.reported=true;active.summary="模组便衣索贿证词：以私人利益换取不正当公务待遇；G06，待归档。";}
+            if(captured && RecordBribery()){active.reported=true;active.summary="模组便衣索贿证词：以私人利益换取不正当公务待遇；G06，待归档。";}
             Save();
             return LastMessage="顾客（模组补充事件）：我是治安部的。给我50信用点，我就违规放过你的店。玩家拒绝。"+(captured?" 已取得G06索贿记录，关闭摄像头后可归档。":" 未取得有效记录。");
         }
+        private bool RecordBribery(){var incident=LegalIncident.RecordedBribery(active.id);int tier=incident.Decide(new[]{"G06"});if(tier<=0 || !state.camera.CaptureConfirmedCustomer(active.id,tier,incident.officer))return false;state.incidents.Add(incident);return true;}
         public Verdict EvaluateCurrent(string law) { if(client==null)return Verdict.Unknown; var f=new FactSet(); if(client.clientFaction==StoreClient.FACTION_LOWER)f.AddScope("lower"); if(client.clientFaction==StoreClient.FACTION_UPPER)f.AddScope("upper"); if(client.clientFaction==StoreClient.FACTION_MIDDLE || client.clientFaction==StoreClient.FACTION_CRIME)f.AddScope("resident"); if(client.clientFaction==StoreClient.FACTION_TOURIST)f.AddScope("interstellar"); if(client.identifier!=null && client.identifier.IndexOf("iceMiner",StringComparison.OrdinalIgnoreCase)>=0)f.AddScope("labor"); f.Set("officer",client.clientFaction==StoreClient.FACTION_SECURITY); return LegalEngine.Evaluate(law,f); }
         private void RegisterWanted() {
             if(client==null || !client.isWanted || state.wantedCases.Exists(x=>x.subject==client.identifier))return;
@@ -245,8 +246,8 @@ namespace ProbablyLegal {
             return LastMessage="顾客：我没有更多可以说的。";
         }
         public bool CanAskRelief { get { return client!=null && active!=null && OwnsLaw("L04") && !active.reliefAsked && ReliefConfession.Eligible(CovertGroup(),active.covertKind,client.isWanted || client.isAug || !CustomerKnowledge.SupportsBuyer(client.identifier)); } }
-        public string AskRelief() { if(!CanAskRelief)return LastMessage="当前顾客不适用或已询问。"; EnsureKnowledge(); active.reliefAsked=true; bool admits=ReliefConfession.Admits(active.knowledge.law,UnityEngine.Random.Range(0,100)); bool captured=admits && state.camera.CaptureRelief(active.id); Save(); return LastMessage=admits?"顾客（模组事件）：我以前偷过下层区发放的救济物资，还私自拿去卖了。"+(captured?" 已记录L04供述；关闭摄像头后引用L04。":" 未取得录像。"):"顾客：我没什么可以告诉你的。"; }
-        public string ConfirmRelief() { if(client==null || active==null || !OwnsLaw("L04") || !state.camera.ConfirmRelief(active.id))return LastMessage="请关闭摄像头，并取得当前顾客的L04供述。"; foreach(var trade in state.trades)if(trade.dossier==active.id && trade.recorded && trade.G02=="Established"){var clip=state.camera.pending.Find(x=>x.dossier==active.id);clip.playerOffense=true;} active.summary="司法部受理L04救济物资盗取及倒卖案（模组裁定，未触发原版逮捕）。"; Save(); return SubmitClips(); }
+        public string AskRelief() { if(!CanAskRelief)return LastMessage="当前顾客不适用或已询问。"; EnsureKnowledge(); active.reliefAsked=true; bool admits=ReliefConfession.Admits(active.knowledge.law,UnityEngine.Random.Range(0,100)); bool captured=admits && state.camera.CaptureRelief(active.id); if(captured)state.incidents.Add(LegalIncident.RecordedRelief(active.id)); Save(); return LastMessage=admits?"顾客（模组事件）：我以前偷过下层区发放的救济物资，还私自拿去卖了。"+(captured?" 已记录L04供述；关闭摄像头后引用L04。":" 未取得录像。"):"顾客：我没什么可以告诉你的。"; }
+        public string ConfirmRelief() { if(client==null || active==null || !OwnsLaw("L04") || !state.camera.ConfirmRelief(active.id))return LastMessage="请关闭摄像头，并取得当前顾客的L04供述。"; var incident=state.incidents.Find(x=>x.id==active.id+":L04");if(incident==null){incident=LegalIncident.RecordedRelief(active.id);state.incidents.Add(incident);}incident.Decide(new[]{"L04"}); foreach(var trade in state.trades)if(trade.dossier==active.id && trade.recorded && trade.G02=="Established"){var clip=state.camera.pending.Find(x=>x.dossier==active.id);clip.playerOffense=true;} active.summary="司法部受理L04救济物资盗取及倒卖案（模组裁定，未触发原版逮捕）。"; Save(); return SubmitClips(); }
         private string GoodsInquiry(string law) {
             if((law!="G02" && law!="G04") || EmporiumEntry.Instance==null)return "";
             int recognized=0, offered=0;
@@ -332,6 +333,8 @@ namespace ProbablyLegal {
         }
     }
 }
+
+
 
 
 

@@ -64,3 +64,5 @@ $c=[ProbablyLegal.JudicialCamera]::new();$null=$c.Start()
 Assert (-not $c.CaptureConfirmedCustomer('procedure',0,$true) -and $c.pending.Count -eq 0) 'procedure alone is not a confirmed crime'
 $clip=[ProbablyLegal.RecordingEvidence]::new();$clip.submitted=$true;$clip.customerConfirmed=$true;$clip.level=0
 Assert (-not [ProbablyLegal.JudicialRewards]::Claim($clip,[ref]$cash,[ref]$rep)) 'legacy zero tier cannot claim'
+$c=[ProbablyLegal.JudicialCamera]::new();$null=$c.Start();$c.RecordSelfOffense('before','prior')
+Assert ($c.CaptureConfirmedCustomer('before',2,$false) -and $c.pending[0].playerOffense) 'self evidence precedes customer clip without losing linkage'

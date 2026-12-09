@@ -25,18 +25,18 @@ namespace ProbablyLegal {
     [Serializable] public sealed class JudicialCamera {
         public int battery=100, capacity=1;
         public bool recording, useful;
-        public List<RecordingEvidence> pending=new List<RecordingEvidence>();
+        public List<RecordingEvidence> pending=new List<RecordingEvidence>(); public List<string> selfDossiers=new List<string>();
         public bool CanCapture(string dossier) { return pending.Count<capacity || pending.Exists(x=>x.dossier==dossier); }
         public bool Start() { if(recording || battery<20)return false; battery-=20; recording=true; useful=false; return true; }
         // Player's own recorded offenses never disappear when customer footage is full.
-        public void RecordSelfOffense(string dossier,string trade) { if(!recording)return; useful=true; var clip=pending.Find(x=>x.dossier==dossier); if(clip!=null){clip.playerOffense=true;if(!clip.tradeIds.Contains(trade))clip.tradeIds.Add(trade);} }
+        public void RecordSelfOffense(string dossier,string trade) { if(!recording || string.IsNullOrEmpty(dossier))return; useful=true; if(!selfDossiers.Contains(dossier))selfDossiers.Add(dossier); var clip=pending.Find(x=>x.dossier==dossier); if(clip!=null){clip.playerOffense=true;if(!clip.tradeIds.Contains(trade))clip.tradeIds.Add(trade);} }
         public bool Capture(string dossier,string trade,bool playerOffense) {
             if(!recording || string.IsNullOrEmpty(dossier))return false;
             if(playerOffense)useful=true;
             RecordingEvidence clip=pending.Find(x=>x.dossier==dossier);
             if(clip==null) {
                 if(pending.Count>=capacity)return false;
-                clip=new RecordingEvidence{dossier=dossier}; pending.Add(clip);
+                clip=new RecordingEvidence{dossier=dossier,playerOffense=selfDossiers.Contains(dossier)}; pending.Add(clip);
             }
             if(!clip.tradeIds.Contains(trade))clip.tradeIds.Add(trade);
             clip.playerOffense|=playerOffense;
@@ -58,6 +58,7 @@ namespace ProbablyLegal {
         public bool Upgrade() { if(recording || capacity>=10)return false; capacity++;return true; }
     }
 }
+
 
 
 

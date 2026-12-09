@@ -1,5 +1,5 @@
 $ErrorActionPreference='Stop'
-Add-Type -Path @((Join-Path $PSScriptRoot '../LegalEngine.cs'),(Join-Path $PSScriptRoot '../Codex.cs'),(Join-Path $PSScriptRoot '../LawPolicy.cs'),(Join-Path $PSScriptRoot '../TransactionEvidence.cs'),(Join-Path $PSScriptRoot '../LawPractice.cs'))
+Add-Type -Path @((Join-Path $PSScriptRoot '../LegalEngine.cs'),(Join-Path $PSScriptRoot '../Codex.cs'),(Join-Path $PSScriptRoot '../LawPolicy.cs'),(Join-Path $PSScriptRoot '../TransactionEvidence.cs'),(Join-Path $PSScriptRoot '../LawPractice.cs'),(Join-Path $PSScriptRoot '../LegalIncident.cs'))
 function Assert-Rule($v,$label) { if(!$v){throw "FAIL $label"}; "PASS $label" }
 $rules=[ProbablyLegal.LegalEngine]::Rules
 Assert-Rule ($rules.Count -eq 54) '54 executable rule definitions'
@@ -43,3 +43,16 @@ $f=[ProbablyLegal.LawPractice]::Evidence('I07',0);$f.Set('lawfulTrade',$false)
 Assert-Rule ([ProbablyLegal.LegalEngine]::Evaluate('I07',$f) -eq 'NotEstablished') 'souvenir freedom does not legalize illegal trade'
 $f=[ProbablyLegal.LawPractice]::Evidence('L01',0);$f.AddScope('lower');$f.Set('taking',$true);$f.Set('otherOwner',$true);$f.Set('unauthorized',$true)
 Assert-Rule ([ProbablyLegal.LegalEngine]::Evaluate('L02',$f) -eq 'NotEstablished') 'abandoned property excluded from L02'
+
+$i=[ProbablyLegal.LegalIncident]::new();$i.id='incident-1';$i.scopes.Add('upper')
+foreach($k in 'trade','deception','intent','falseCertification'){$null=$i.Add($k,$true,'recording')}
+Assert-Rule ($i.Decide([string[]]@('G03','U04','U04','G10')) -eq 2 -and $i.accepted.Count -eq 2) 'one incident multiple proven charges single highest reward'
+Assert-Rule ($i.Decide([string[]]@('G03')) -eq 0 -and -not $i.Add('trade',$false,'late')) 'sealed incident cannot be paid or changed again'
+$i=[ProbablyLegal.LegalIncident]::new()
+$null=$i.Add('trade',$true,'receipt');$null=$i.Add('stolen',$true,'registry');$null=$i.Add('knowledge',$true,'witness');$null=$i.Add('knowledge',$false,'other-witness')
+Assert-Rule ([ProbablyLegal.LegalEngine]::Evaluate('G02',$i.EvaluateFacts()) -eq 'Unknown' -and $i.Decide([string[]]@('G02')) -eq 0 -and -not $i.sealedCase) 'contradictory evidence stays unresolved'
+Assert-Rule (-not $i.Add('trade',$false,'receipt')) 'same evidence source cannot rewrite facts'
+$i=[ProbablyLegal.LegalIncident]::RecordedRelief('visit')
+Assert-Rule ($i.Decide([string[]]@('G01','L04','G10')) -eq 2 -and $i.accepted[0] -eq 'L04') 'relief admission proves only matching charges'
+$i=[ProbablyLegal.LegalIncident]::RecordedBribery('visit')
+Assert-Rule ($i.officer -and $i.Decide([string[]]@('G06','G08','G10')) -eq 3 -and $i.accepted.Count -eq 1) 'bribery incident does not fabricate other charges'
