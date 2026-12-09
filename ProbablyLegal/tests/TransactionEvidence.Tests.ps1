@@ -59,3 +59,8 @@ Assert ([ProbablyLegal.JudicialRewards]::Claim($archive[0],[ref]$cash,[ref]$rep)
 $c=[ProbablyLegal.JudicialCamera]::new();$null=$c.Start();$null=$c.CaptureRelief('lower');$null=$c.Stop()
 $archive=[Collections.Generic.List[ProbablyLegal.RecordingEvidence]]::new();$null=$c.Submit($archive)
 Assert (-not [ProbablyLegal.JudicialRewards]::Claim($archive[0],[ref]$cash,[ref]$rep) -and $c.pending.Count -eq 0) 'unconfirmed archive no bounty or capacity lock'
+Assert ([ProbablyLegal.JudicialRewards]::Bounty(0,$true) -eq 0 -and [ProbablyLegal.JudicialRewards]::Reputation(0,$true) -eq 0) 'tier zero has no payout even for officer'
+$c=[ProbablyLegal.JudicialCamera]::new();$null=$c.Start()
+Assert (-not $c.CaptureConfirmedCustomer('procedure',0,$true) -and $c.pending.Count -eq 0) 'procedure alone is not a confirmed crime'
+$clip=[ProbablyLegal.RecordingEvidence]::new();$clip.submitted=$true;$clip.customerConfirmed=$true;$clip.level=0
+Assert (-not [ProbablyLegal.JudicialRewards]::Claim($clip,[ref]$cash,[ref]$rep)) 'legacy zero tier cannot claim'

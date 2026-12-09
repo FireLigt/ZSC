@@ -14,11 +14,11 @@ namespace ProbablyLegal {
         public int level; public bool reliefRecorded, reliefConfirmed;
     }
     public static class JudicialRewards {
-        public static int Bounty(int level,bool officer) { int[] tiers={150,150,400,1000,2500}; return tiers[Math.Max(0,Math.Min(4,level))]*(officer?2:1); }
-        public static int Reputation(int level,bool officer) { return (4+Math.Max(0,Math.Min(4,level))*2)*(officer?2:1); }
+        public static int Bounty(int level,bool officer) { int[] tiers={0,150,400,1000,2500}; return tiers[Math.Max(0,Math.Min(4,level))]*(officer?2:1); }
+        public static int Reputation(int level,bool officer) { return level<=0?0:(4+Math.Min(4,level)*2)*(officer?2:1); }
         public static bool Claim(RecordingEvidence clip,out int credits,out int reputation) {
             credits=0; reputation=0;
-            if(clip==null || !clip.submitted || !clip.customerConfirmed || clip.playerOffense || clip.rewarded)return false;
+            if(clip==null || !clip.submitted || !clip.customerConfirmed || clip.level<=0 || clip.playerOffense || clip.rewarded)return false;
             clip.rewarded=true; credits=Bounty(clip.level,clip.officer); reputation=Reputation(clip.level,clip.officer);return true;
         }
     }
@@ -43,7 +43,7 @@ namespace ProbablyLegal {
             useful=true; return true;
         }
                 public bool CaptureConfirmedCustomer(string dossier,int level,bool officer) {
-            if(!Capture(dossier,"native-confirmed-report:"+dossier,false))return false;
+            if(level<=0 || !Capture(dossier,"confirmed-evidence:"+dossier,false))return false;
             var clip=pending.Find(x=>x.dossier==dossier);
             clip.customerConfirmed=true; clip.officer=officer; clip.level=Math.Max(clip.level,level);
             return true;
@@ -58,6 +58,7 @@ namespace ProbablyLegal {
         public bool Upgrade() { if(recording || capacity>=10)return false; capacity++;return true; }
     }
 }
+
 
 
 

@@ -109,29 +109,26 @@ namespace ProbablyLegal {
                 var charge=JudicialServices.Open(trade,Today()); if(charge!=null)state.selfCases.Add(charge);
                 // Record only demonstrated player knowledge; seller intent and permits remain unknown.
                 if(trade.recorded && stolen && trade.knownBefore)state.camera.RecordSelfOffense(active.id,trade.id);
-                if(direction=="purchase" && trade.recorded && stolen && !active.reported && active.questions!=null && active.questions.recordedAdmission && active.admittedItemIds!=null && active.admittedItemIds.Contains(item.uniqueId) && state.camera.CaptureConfirmedCustomer(active.id,System.Math.Max(2,trade.contrabandLevel),client.clientFaction==StoreClient.FACTION_SECURITY)){active.reported=true;if(trade.knownBefore)state.camera.RecordSelfOffense(active.id,trade.id);active.summary="已录得知情证词及同一物品的完成交易；买卖双方责任分别审查。知情收购不能领取举报奖金。";}
+                if(direction=="purchase" && trade.recorded && stolen && !active.reported && active.questions!=null && active.questions.recordedAdmission && active.admittedItemIds!=null && active.admittedItemIds.Contains(item.uniqueId) && state.camera.CaptureConfirmedCustomer(active.id,LawPolicy.Find("G02").Tier,client.clientFaction==StoreClient.FACTION_SECURITY)){active.reported=true;if(trade.knownBefore)state.camera.RecordSelfOffense(active.id,trade.id);active.summary="已录得知情证词及同一物品的完成交易；买卖双方责任分别审查。知情收购不能领取举报奖金。";}
                 Save();
             } catch(Exception) { LastMessage="交易证据登记失败；原版交易不受影响。"; }
         }
-                private void NativeCaptured() {
+        private void NativeCaptured() {
             try {
                 if(client==null || !client.reported || client.isWanted || client.isAug || !state.camera.recording)return;
-                // Native report callback confirms this branch; exclude wanted identity alone.
                 if(!client.IsSellingStolen() && !client.IsSellingContraband())return;
                 Observe();
-                if(active.reported)return;
-                int level=ContrabandHelper.GetHighestContrabandLevelInt(EmporiumEntry.Instance.GetAllNonOwnedItem());
-                if(state.camera.CaptureConfirmedCustomer(active.id,System.Math.Max(client.IsSellingContraband()?3:2,level),client.clientFaction==StoreClient.FACTION_SECURITY)) {
-                    active.reported=true; foreach(var trade in state.trades)if(trade.dossier==active.id && trade.recorded && trade.G02=="Established")state.camera.RecordSelfOffense(active.id,trade.id); active.summary="原版确认赃物/违禁品举报；司法部录像待提交。"; Save();
-                }
-            } catch(Exception) { LastMessage="司法部举报证据未能登记；保留原版事件。"; }
+                // Native acceptance is a referral, not proof of knowledge or absence of a permit.
+                active.summary="原版治安举报已受理；尚未独立证实G02知情交易或G04无证交易，不另发司法奖金。";
+                Save();
+            } catch(Exception) { LastMessage="司法部举报登记失败；保留原版事件。"; }
         }
         public string ReportCurrent() {
             if(client==null || !state.camera.recording || client.isWanted || client.isAug || !client.CanReport())return LastMessage="当前不满足司法部交易举报条件；通缉身份不作为定罪证据。";
             if(!client.IsSellingStolen() && !client.IsSellingContraband())return LastMessage="缺少原版赃物或违禁品举报依据。";
             var store=PlayerStore.Instance;
             if(store.currentClientInstance!=visit || store.isClientBeingArrested)return LastMessage="来访已变化或正在执行逮捕。";
-            Observe(); if(!state.camera.CanCapture(active.id))return LastMessage="录像容量已满，请先关闭并提交录像。"; store.OnCustomerReported(); return LastMessage="已交由原版治安流程核实；司法奖励将在录像归档时结算。";
+            Observe(); if(!state.camera.CanCapture(active.id))return LastMessage="录像容量已满，请先关闭并提交录像。"; store.OnCustomerReported(); return LastMessage="已交由原版治安流程；原版奖励照常，司法奖金须另有完整证据。";
         }
         private bool ConsumeOwned(string id) {
             if(EmporiumEntry.Instance==null)return false;
@@ -335,6 +332,7 @@ namespace ProbablyLegal {
         }
     }
 }
+
 
 
 

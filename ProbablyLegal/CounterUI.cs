@@ -102,7 +102,7 @@ namespace ProbablyLegal
                     GUILayout.EndHorizontal();
                 }
                 if (GUILayout.Button(bridge.State.camera.recording?"关闭原版监察":"开启原版监察")) notice=bridge.State.camera.recording?bridge.StopCamera():bridge.StartCamera();
-                if (bridge.State.camera.recording && GUILayout.Button("提交当前顾客交易举报")) notice=bridge.ReportCurrent();
+                if (bridge.State.camera.recording && GUILayout.Button("转交原版治安举报（非司法定罪）")) notice=bridge.ReportCurrent();
                 if (!bridge.State.camera.recording && GUILayout.Button("归档监察录像（未确认供述无奖励）")) notice=bridge.SubmitClips();
                 if (!bridge.State.camera.recording && bridge.Current!=null && bridge.State.camera.pending.Exists(x=>x.dossier==bridge.Current.id && x.reliefRecorded && !x.reliefConfirmed) && GUILayout.Button("呼叫司法部 · 确认L04"))notice=bridge.ConfirmRelief();
                 if (!bridge.State.camera.recording) {
@@ -280,6 +280,7 @@ namespace ProbablyLegal
         }
     }
 }
+
 
 
 
